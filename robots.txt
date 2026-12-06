@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://minato-works-lab.github.io/furima-profit-calc/sitemap.xml

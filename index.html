@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TTFPQK7Z"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google-site-verification" content="q5-9e9ZIeL9qII5chOtDqOf5WzGTGsuzAVTVW-B_Khg" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self'; img-src 'self' data: https://hbb.afl.rakuten.co.jp https://thumbnail.image.rakuten.co.jp https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <title>フリマ利益・売価逆算シミュレーター【2026年最新】メルカリ・楽天ラクマ・Yahoo!フリマ一括比較</title>
+  <meta name="description" content="メルカリ・楽天ラクマ（4.5%〜10%）・Yahoo!フリマ（5%）の販売手数料と送料・専用資材費を差し引いた手取り利益や、目標手取りから逆算した必要出品価格を3秒で一括比較できる無料ツール。" />
+  <link rel="canonical" href="https://minato-works-lab.github.io/furima-profit-calc/" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <meta property="og:title" content="フリマ利益・売価逆算シミュレーター【2026年最新】｜Minato Works" />
+  <meta property="og:description" content="3大フリマの手数料（ラクマ6段階・Yahoo!端数計算対応）と送料・資材費から、手取り利益と逆算売価を瞬時に一括比較。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://minato-works-lab.github.io/furima-profit-calc/" />
+  <meta property="og:image" content="https://minato-works-lab.github.io/furima-profit-calc/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="フリマ利益・売価逆算シミュレーター【2026年最新】｜Minato Works" />
+  <meta name="twitter:description" content="3大フリマの手数料（ラクマ6段階・Yahoo!端数計算対応）と送料・資材費から、手取り利益と逆算売価を瞬時に一括比較。" />
+  <meta name="twitter:image" content="https://minato-works-lab.github.io/furima-profit-calc/og-image.png" />
+  <link rel="stylesheet" href="./assets/css/styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "フリマ利益・売価逆算シミュレーター",
+        "url": "https://minato-works-lab.github.io/furima-profit-calc/",
+        "description": "メルカリ・楽天ラクマ・Yahoo!フリマの手数料と送料（専用資材費込み）を差し引いた手取り利益と、目標手取りからの逆算出品価格を一括比較できる無料シミュレーター。",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "All",
+        "inLanguage": "ja",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "JPY"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "Minato Works",
+          "email": "minato.works.lab@gmail.com"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "楽天ラクマの手数料4.5%〜10%はどのような基準で決まりますか？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "楽天ラクマの販売手数料は、前月から当月の販売達成回数と合計販売金額に応じて6段階（10% / 9% / 8% / 7% / 6% / 4.5%）で変動します。初期状態は10%で、4回かつ5,000円以上で9%、6回かつ10,000円以上で8%、8回かつ30,000円以上で7%、10回かつ50,000円以上で6%、10回かつ100,000円以上で4.5%が適用されます。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Yahoo!フリマの手数料計算で5%と1円の差が出るのはなぜですか？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yahoo!フリマの公式仕様では「販売価格 × 4.54%（1円未満四捨五入）」で税抜手数料を算出し、そこに消費税10%を加えた合計（1円未満切り捨て）を販売手数料とするため、単純な「販売価格 × 5%」と1円前後の端数差が生じることがあります。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "赤字を回避するための最低販売価格はどう考えればよいですか？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "販売価格から販売手数料・送料（専用BOX代込み）・原価および梱包資材費をすべて引いても0円以上になる価格が損益分岐点売価です。本ツールの順算モードでは、各社の損益分岐点売価と10%値下げ時の手取りも自動表示するため、値下げ交渉に応じられる下限の目安として活用できます。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "入力した金額や手数料率などの条件は保存されますか？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "初期設定では保存されません。「入力条件を保存する」トグルをONにした場合のみ、お使いのブラウザ（localStorage）へ入力条件を保存します。OFFに戻すと保存データは即座に削除されます。"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <script defer src="./data/fee-rules.js"></script>
+  <script defer src="./assets/js/app.js"></script>
+</head>
+<body>
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="header-top">
+        <a href="#top" id="top" class="brand-link">
+          <div class="brand-mark" aria-hidden="true">¥</div>
+          <div class="brand-text">
+            <span class="brand-kicker">Minato Works</span>
+            <h1 class="site-title">フリマ利益・売価逆算シミュレーター</h1>
+          </div>
+        </a>
+        <span class="verified-badge">
+          <span class="verified-dot" aria-hidden="true"></span>
+          2026/12/06 確認済
+        </span>
+      </div>
+      <nav class="header-nav" aria-label="ページ内およびツールナビゲーション">
+        <a href="https://minato-works-lab.github.io/furima-shipping-calc/" class="nav-chip nav-chip-sister">送料シミュレーターへ↗</a>
+        <a href="#faq-section" class="nav-chip">よくある質問</a>
+        <a href="#pr-section" class="nav-chip">梱包グッズ</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div class="workspace-grid">
+      <!-- Input Panel -->
+      <section class="card input-card" aria-label="利益・売価の計算条件入力">
+        <!-- Mode Tabs -->
+        <fieldset class="field-group">
+          <legend class="group-label">計算モードを選択</legend>
+          <div id="mode-tabs" class="mode-tabs">
+            <button type="button" data-mode="forward" class="mode-btn tab-active" aria-pressed="true">販売価格 → 手取り</button>
+            <button type="button" data-mode="reverse" class="mode-btn" aria-pressed="false">目標手取り → 売価逆算</button>
+          </div>
+        </fieldset>
+
+        <!-- Price / Target Profit -->
+        <fieldset class="field-group">
+          <div class="group-header">
+            <label id="amount-label" for="input-amount" class="group-label">販売予定価格（円）</label>
+            <button id="reset-btn" type="button" class="reset-btn">リセット</button>
+          </div>
+          <div class="amount-box">
+            <input id="input-amount" type="number" inputmode="numeric" min="300" max="9999999" step="10" value="3000" class="num-input" aria-invalid="false" />
+            <span class="unit-suffix">円</span>
+          </div>
+          <div id="quick-amounts" class="quick-amounts" role="group" aria-label="金額のクイック入力">
+            <button type="button" data-amount="1000" class="quick-btn" aria-pressed="false">1,000円</button>
+            <button type="button" data-amount="3000" class="quick-btn" aria-pressed="true">3,000円</button>
+            <button type="button" data-amount="5000" class="quick-btn" aria-pressed="false">5,000円</button>
+            <button type="button" data-amount="10000" class="quick-btn" aria-pressed="false">10,000円</button>
+          </div>
+        </fieldset>
+
+        <!-- Shipping Method -->
+        <fieldset class="field-group">
+          <label for="shipping-select" class="group-label">発送方法（送料プリセット）</label>
+          <select id="shipping-select" class="select-input"></select>
+          <div id="custom-shipping-wrap" class="custom-shipping-wrap" hidden>
+            <label for="input-custom-shipping" class="sub-label">任意送料（円）</label>
+            <div class="amount-box">
+              <input id="input-custom-shipping" type="number" inputmode="numeric" min="0" max="9999999" step="1" value="210" class="num-input num-input-sm" aria-invalid="false" />
+              <span class="unit-suffix">円</span>
+            </div>
+          </div>
+          <div class="sister-link-inline">
+            サイズ・送料の確認はこちら → <a href="https://minato-works-lab.github.io/furima-shipping-calc/">フリマ送料 最安シミュレーター</a>
+          </div>
+        </fieldset>
+
+        <!-- Cost & Extra Packing -->
+        <fieldset class="field-group">
+          <legend class="group-label">原価・その他梱包資材費（任意）</legend>
+          <div class="cost-grid">
+            <div class="dim-box">
+              <label for="input-cost" class="sub-label">仕入れ・原価</label>
+              <div class="dim-box-row">
+                <input id="input-cost" type="number" inputmode="numeric" min="0" max="9999999" step="10" value="0" class="num-input num-input-sm" aria-invalid="false" />
+                <span class="unit-suffix">円</span>
+              </div>
+            </div>
+            <div class="dim-box">
+              <label for="input-extra-packing" class="sub-label">その他資材費</label>
+              <div class="dim-box-row">
+                <input id="input-extra-packing" type="number" inputmode="numeric" min="0" max="9999999" step="10" value="0" class="num-input num-input-sm" aria-invalid="false" />
+                <span class="unit-suffix">円</span>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- Rakuma Fee Tier -->
+        <fieldset class="field-group">
+          <legend class="group-label">楽天ラクマ 販売手数料率（6段階）</legend>
+          <div id="rakuma-tiers" class="tier-grid" role="group" aria-label="楽天ラクマの手数料率選択">
+            <button type="button" data-rate="10" class="tier-btn is-active" aria-pressed="true">10%</button>
+            <button type="button" data-rate="9" class="tier-btn" aria-pressed="false">9%</button>
+            <button type="button" data-rate="8" class="tier-btn" aria-pressed="false">8%</button>
+            <button type="button" data-rate="7" class="tier-btn" aria-pressed="false">7%</button>
+            <button type="button" data-rate="6" class="tier-btn" aria-pressed="false">6%</button>
+            <button type="button" data-rate="4.5" class="tier-btn" aria-pressed="false">4.5%</button>
+          </div>
+          <p id="rakuma-condition" class="tier-condition">選択中の条件：初期・基準未満</p>
+        </fieldset>
+
+        <!-- Options -->
+        <div class="options-bar">
+          <label class="toggle-pill" for="opt-include-box">
+            <input id="opt-include-box" type="checkbox" checked class="toggle-input" />
+            <span class="toggle-switch" aria-hidden="true"></span>
+            <span>専用資材費込みで計算（BOX・封筒代）</span>
+          </label>
+          <label class="toggle-pill" for="opt-save-prefs">
+            <input id="opt-save-prefs" type="checkbox" class="toggle-input" />
+            <span class="toggle-switch" aria-hidden="true"></span>
+            <span>入力条件を保存する</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Results Workspace -->
+      <div class="workspace-results">
+        <section aria-label="最適プラットフォームの判定結果">
+          <div id="best-result-container" aria-live="polite" aria-atomic="true"></div>
+        </section>
+
+        <section class="list-section" aria-label="3大フリマ一括比較結果">
+          <div class="section-header-bar">
+            <h2 class="section-heading">3大フリマ一括比較（手数料・送料・利益内訳）</h2>
+            <button id="copy-result-btn" type="button" class="copy-btn">結果をコピー</button>
+          </div>
+          <div id="comparison-list" class="comparison-list"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Practical FAQ -->
+    <section id="faq-section" class="card faq-section">
+      <h2 class="section-heading">よくある質問（手数料・利益計算について）</h2>
+      <div class="faq-list">
+        <div class="faq-item">
+          <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-panel-1">
+            <span>Q. 楽天ラクマの手数料4.5%〜10%はどのような基準で決まりますか？</span>
+            <span class="accordion-icon" aria-hidden="true">＋</span>
+          </button>
+          <div id="faq-panel-1" class="faq-panel" hidden>
+            楽天ラクマの販売手数料は、前月から当月の販売達成回数と合計販売金額に応じて6段階（10% / 9% / 8% / 7% / 6% / 4.5%）で変動します。初期状態は10%で、4回かつ5,000円以上で9%、6回かつ10,000円以上で8%、8回かつ30,000円以上で7%、10回かつ50,000円以上で6%、10回かつ100,000円以上で4.5%が適用されます。
+          </div>
+        </div>
+        <div class="faq-item">
+          <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-panel-2">
+            <span>Q. Yahoo!フリマの手数料計算で5%と1円の差が出るのはなぜですか？</span>
+            <span class="accordion-icon" aria-hidden="true">＋</span>
+          </button>
+          <div id="faq-panel-2" class="faq-panel" hidden>
+            Yahoo!フリマの公式仕様では「販売価格 × 4.54%（1円未満四捨五入）」で税抜手数料を算出し、そこに消費税10%を加えた合計（1円未満切り捨て）を販売手数料とするため、単純な「販売価格 × 5%」と1円前後の端数差が生じることがあります。
+          </div>
+        </div>
+        <div class="faq-item">
+          <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-panel-3">
+            <span>Q. 赤字を回避するための最低販売価格はどう考えればよいですか？</span>
+            <span class="accordion-icon" aria-hidden="true">＋</span>
+          </button>
+          <div id="faq-panel-3" class="faq-panel" hidden>
+            販売価格から販売手数料・送料（専用BOX代込み）・原価および梱包資材費をすべて引いても0円以上になる価格が損益分岐点売価です。本ツールの順算モードでは、各社の損益分岐点売価と10%値下げ時の手取りも自動表示するため、値下げ交渉に応じられる下限の目安として活用できます。
+          </div>
+        </div>
+        <div class="faq-item">
+          <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-panel-4">
+            <span>Q. 入力した金額や手数料率などの条件は保存されますか？</span>
+            <span class="accordion-icon" aria-hidden="true">＋</span>
+          </button>
+          <div id="faq-panel-4" class="faq-panel" hidden>
+            初期設定では保存されません。「入力条件を保存する」トグルをONにした場合のみ、お使いのブラウザ（localStorage）へ入力条件を保存します。OFFに戻すと保存データは即座に削除されます。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Packaging & Measuring Essentials (Affiliate / PR) -->
+    <section id="pr-section" class="card pr-section">
+      <div class="pr-header">
+        <h2 class="section-heading">サイズオーバー防止・発送をラクにする定番アイテム</h2>
+        <span class="pr-badge">PR</span>
+      </div>
+      <p class="pr-note">※以下のリンクにはAmazonアソシエイト・楽天アフィリエイト等の広告（PR）を含みます。</p>
+      <div class="pr-grid">
+        <div class="pr-card">
+          <div class="pr-card-main">
+            <a href="https://hb.afl.rakuten.co.jp/ichiba/5a504e74.1e0e43c1.5a504e75.74d9a52d/?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Faudiofuntech%2Fc4ba11ch05%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" class="pr-thumb-link">
+              <img src="https://hbb.afl.rakuten.co.jp/hgb/5a504e74.1e0e43c1.5a504e75.74d9a52d/?me_id=1372205&item_id=10008735&pc=https%3A%2F%2Fthumbnail.image.rakuten.co.jp%2F%400_mall%2Faudiofuntech%2Fcabinet%2Fproducts%2Fetc%2Fetc16%2F13483-1.jpg%3F_ex%3D240x240&s=240x240&t=picttext" alt="発送用厚さ測定定規の商品画像" class="pr-thumb" loading="lazy" width="96" height="96" />
+            </a>
+            <div class="pr-info">
+              <div class="pr-title">発送用厚さ測定定規（ネコポス・ゆうパケット・クリックポスト対応）</div>
+              <p class="pr-desc">穴に通すだけで厚さ1〜3cmを一瞬で判定。サイズ超過による返送や送料アップを防止できます。</p>
+            </div>
+          </div>
+          <div class="pr-actions">
+            <a href="https://link.amazon/B08zuRMfp" target="_blank" rel="noopener noreferrer sponsored" class="pr-btn pr-btn-amazon">Amazonで見る</a>
+            <a href="https://a.r10.to/hPNm5w" target="_blank" rel="noopener noreferrer sponsored" class="pr-btn pr-btn-rakuten">楽天で見る</a>
+          </div>
+        </div>
+        <div class="pr-card">
+          <div class="pr-card-main">
+            <a href="https://hb.afl.rakuten.co.jp/ichiba/5a519ff7.6e2e03a0.5a519ff8.cce5b113/?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fcomkids%2Fm9481223-440451%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" class="pr-thumb-link">
+              <img src="https://hbb.afl.rakuten.co.jp/hgb/5a519ff7.6e2e03a0.5a519ff8.cce5b113/?me_id=1202790&item_id=10041507&pc=https%3A%2F%2Fthumbnail.image.rakuten.co.jp%2F%400_mall%2Fcomkids%2Fcabinet%2F223akebono%2Fm9481223-440451.jpg%3F_ex%3D240x240&s=240x240&t=picttext" alt="ミドリ 厚みを測れる定規の商品画像" class="pr-thumb" loading="lazy" width="96" height="96" />
+            </a>
+            <div class="pr-info">
+              <div class="pr-title">ミドリ 厚みを測れる定規</div>
+              <p class="pr-desc">通常の定規としても使えて収納もスリム。本や薄手の衣類の厚みチェックに便利です。</p>
+            </div>
+          </div>
+          <div class="pr-actions">
+            <a href="https://link.amazon/B0ihImoOv" target="_blank" rel="noopener noreferrer sponsored" class="pr-btn pr-btn-amazon">Amazonで見る</a>
+            <a href="https://a.r10.to/hPJFbg" target="_blank" rel="noopener noreferrer sponsored" class="pr-btn pr-btn-rakuten">楽天で見る</a>
+          </div>
+        </div>
+        <div class="pr-card">
+          <div class="pr-card-main">
+            <a href="https://hb.afl.rakuten.co.jp/ichiba/5a5069f8.449cd02d.5a5069f9.56e72ec7/?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fmount-plus%2Ff6040968%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" class="pr-thumb-link">
+              <img src="https://hbb.afl.rakuten.co.jp/hgb/5a5069f8.449cd02d.5a5069f9.56e72ec7/?me_id=1252816&item_id=10013913&pc=https%3A%2F%2Fthumbnail.image.rakuten.co.jp%2F%400_mall%2Fmount-plus%2Fcabinet%2Fgazou01%2F10607802%2Ff6040968.jpg%3F_ex%3D240x240&s=240x240&t=picttext" alt="ドリテック(dretec) デジタルキッチンスケール 3kgの商品画像" class="pr-thumb" loading="lazy" width="96" height="96" />
+            </a>
+            <div class="pr-info">
+              <div class="pr-title">ドリテック(dretec) デジタルキッチンスケール 3kg</div>
+              <p class="pr-desc">最大3kgまで計量可能。1kg上限のネコポスや2kg上限のゆうパケットポスト・定形外の判定に。</p>
+            </div>
+          </div>
+          <div class="pr-actions">
+            <a href="https://link.amazon/B0gBZc0SS" target="_blank" rel="noopener noreferrer sponsored" class="pr-btn pr-btn-amazon">Amazonで見る</a>
+            <a href="https://a.r10.to/h5BbNa" target="_blank" rel="noopener noreferrer sponsored" class="pr-btn pr-btn-rakuten">楽天で見る</a>
+          </div>
+        </div>
+        <div class="pr-card">
+          <div class="pr-card-main">
+            <a href="https://hb.afl.rakuten.co.jp/ichiba/5a507638.1b6c4137.5a507639.836d85b9/?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fartm-opp%2F10000055%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" class="pr-thumb-link">
+              <img src="https://hbb.afl.rakuten.co.jp/hgb/5a507638.1b6c4137.5a507639.836d85b9/?me_id=1322291&item_id=10000195&pc=https%3A%2F%2Fthumbnail.image.rakuten.co.jp%2F%400_gold%2Fartm-opp%2Fimg%2FA4T%2FA4T100F.jpg%3F_ex%3D240x240&s=240x240&t=picttext" alt="アート・エム 国産テープ付 透明OPP袋 A4（100枚）の商品画像" class="pr-thumb" loading="lazy" width="96" height="96" />
+            </a>
+            <div class="pr-info">
+              <div class="pr-title">アート・エム 国産テープ付 透明OPP袋 A4（100枚）</div>
+              <p class="pr-desc">水濡れ対策の定番。テープ付きで梱包が手早く、本・衣類・雑貨の見た目をきれいに保てます。</p>
+            </div>
+          </div>
+          <div class="pr-actions">
+            <a href="https://link.amazon/B0hsQRxtc" target="_blank" rel="noopener noreferrer sponsored" class="pr-btn pr-btn-amazon">Amazonで見る</a>
+            <a href="https://a.r10.to/h5a0TH" target="_blank" rel="noopener noreferrer sponsored" class="pr-btn pr-btn-rakuten">楽天で見る</a>
+          </div>
+        </div>
+        <div class="pr-card">
+          <div class="pr-card-main">
+            <a href="https://hb.afl.rakuten.co.jp/ichiba/5a508143.493f2f2e.5a508144.dbae426c/?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fhakuei2%2Fb08sqh4l3f%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" class="pr-thumb-link">
+              <img src="https://hbb.afl.rakuten.co.jp/hgb/5a508143.493f2f2e.5a508144.dbae426c/?me_id=1432198&item_id=10019233&pc=https%3A%2F%2Fthumbnail.image.rakuten.co.jp%2F%400_mall%2Fhakuei2%2Fcabinet%2Fraku999_0129%2Fb08sqh4l3f00.jpg%3F_ex%3D240x240&s=240x240&t=picttext" alt="KAMMAK 宅配ビニール袋 A4サイズ（100枚入り）の商品画像" class="pr-thumb" loading="lazy" width="96" height="96" />
+            </a>
+            <div class="pr-info">
+              <div class="pr-title">KAMMAK 宅配ビニール袋 A4サイズ（100枚入り）</div>
+              <p class="pr-desc">幅250×深さ325＋フタ50mm。中身が透けにくく防水性も高いので、そのまま外装袋として発送できます。</p>
+            </div>
+          </div>
+          <div class="pr-actions">
+            <a href="https://link.amazon/B0icImm92" target="_blank" rel="noopener noreferrer sponsored" class="pr-btn pr-btn-amazon">Amazonで見る</a>
+            <a href="https://a.r10.to/hY0LQs" target="_blank" rel="noopener noreferrer sponsored" class="pr-btn pr-btn-rakuten">楽天で見る</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer & Sources -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-sources">
+        <span class="footer-sources-label">公式手数料・料金出典：</span>
+        <a href="https://help.jp.mercari.com/guide/articles/65/" target="_blank" rel="noopener noreferrer" class="footer-link">メルカリ公式ガイド（販売手数料）</a>
+        <a href="https://faq.fril.jp/hc/ja/articles/39005403463821-%E8%B2%A9%E5%A3%B2%E6%89%8B%E6%95%B0%E6%96%99%E3%81%8C%E5%A4%89%E5%8B%95%E3%81%99%E3%82%8B%E4%BB%95%E7%B5%84%E3%81%BF" target="_blank" rel="noopener noreferrer" class="footer-link">楽天ラクマ公式ガイド（手数料変動）</a>
+        <a href="https://support.yahoo-net.jp/SccPaypayfleamarket/s/article/H000008384" target="_blank" rel="noopener noreferrer" class="footer-link">Yahoo!フリマ公式ヘルプ（販売手数料）</a>
+      </div>
+      <p class="footer-disclaimer">
+        ※本ツールの計算結果は2026年12月6日時点の各社公式ガイドに基づく概算シミュレーションです。キャンペーン・クーポン・手数料改定・梱包サイズ変更により実際の受取金額と異なる場合があります。出品前に必ず各フリマアプリの最新公式情報をご確認ください。
+      </p>
+      <div class="footer-tools">
+        <span class="footer-sources-label">Minato Works ツール：</span>
+        <a href="https://minato-works-lab.github.io/furima-shipping-calc/" class="footer-link">フリマ送料 最安シミュレーター（第1弾）</a>
+        <a href="#top" class="footer-link">フリマ利益・売価逆算シミュレーター（第2弾）</a>
+      </div>
+      <div class="footer-meta">
+        <span>運営：Minato Works（ミナト）｜※本ページの一部リンクはプロモーション（PR）を含みます。</span>
+        <span>お問い合わせ：<a href="mailto:minato.works.lab@gmail.com" class="footer-link">minato.works.lab@gmail.com</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    クリップボードにコピーしました
+  </div>
+</body>
+</html>

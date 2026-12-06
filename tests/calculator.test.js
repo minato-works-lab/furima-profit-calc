@@ -1,0 +1,413 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function loadEngine() {
+  const feeCode = fs.readFileSync(path.join(ROOT, 'data', 'fee-rules.js'), 'utf8');
+  const appCode = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'app.js'), 'utf8');
+  const ctx = { window: {} };
+  ctx.globalThis = ctx.window;
+  vm.runInNewContext(feeCode, ctx);
+  vm.runInNewContext(appCode, ctx);
+  return {
+    DATA: ctx.window.FURIMA_PROFIT_DATA,
+    ENGINE: ctx.window.FURIMA_PROFIT_ENGINE
+  };
+}
+
+function createDomSandbox(initialStorage = {}) {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const storageMap = new Map(Object.entries(initialStorage));
+  const listeners = new Map();
+  let clipboardText = '';
+
+  class ElementMock {
+    constructor(tagName, id = null) {
+      this.tagName = tagName.toUpperCase();
+      this.id = id;
+      this.children = [];
+      this.parentNode = null;
+      this.attrs = {};
+      this.dataset = {};
+      this.style = {};
+      this.hidden = false;
+      this.disabled = false;
+      this.checked = false;
+      this.value = '';
+      this.min = '';
+      this.max = '';
+      this._textContent = '';
+      this._classSet = new Set();
+      this._listeners = {};
+    }
+
+    set className(val) {
+      this._classSet = new Set(String(val).split(/\s+/).filter(Boolean));
+    }
+    get className() {
+      return [...this._classSet].join(' ');
+    }
+    get classList() {
+      const self = this;
+      return {
+        add: (...cls) => cls.forEach((c) => self._classSet.add(c)),
+        remove: (...cls) => cls.forEach((c) => self._classSet.delete(c)),
+        contains: (c) => self._classSet.has(c),
+        toggle: (c, force) => {
+          if (force === undefined) {
+            if (self._classSet.has(c)) self._classSet.delete(c);
+            else self._classSet.add(c);
+          } else if (force) self._classSet.add(c);
+          else self._classSet.delete(c);
+        }
+      };
+    }
+
+    set textContent(v) {
+      this._textContent = String(v);
+    }
+    get textContent() {
+      if (this.children.length === 0) return this._textContent;
+      return this._textContent + this.children.map((c) => c.textContent).join('');
+    }
+
+    setAttribute(k, v) {
+      this.attrs[k] = String(v);
+      if (k === 'id') this.id = String(v);
+      if (k === 'class') this.className = String(v);
+      if (k.startsWith('data-')) this.dataset[k.slice(5)] = String(v);
+    }
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+    }
+
+    appendChild(child) {
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    }
+    removeChild(child) {
+      const idx = this.children.indexOf(child);
+      if (idx >= 0) this.children.splice(idx, 1);
+      child.parentNode = null;
+      return child;
+    }
+    get firstChild() {
+      return this.children[0] || null;
+    }
+
+    addEventListener(type, fn) {
+      if (!this._listeners[type]) this._listeners[type] = [];
+      this._listeners[type].push(fn);
+    }
+    dispatchEvent(evt) {
+      const event = {
+        target: this,
+        currentTarget: this,
+        ...evt
+      };
+      let curr = this;
+      while (curr) {
+        for (const fn of curr._listeners[event.type] || []) {
+          fn(event);
+        }
+        curr = curr.parentNode;
+      }
+    }
+
+    closest(selector) {
+      let curr = this;
+      while (curr) {
+        if (selector.startsWith('.') && curr._classSet.has(selector.slice(1))) return curr;
+        curr = curr.parentNode;
+      }
+      return null;
+    }
+
+    querySelector(selector) {
+      return this.querySelectorAll(selector)[0] || null;
+    }
+    querySelectorAll(selector) {
+      const out = [];
+      const visit = (node) => {
+        for (const child of node.children) {
+          if (selector.startsWith('.') && child._classSet.has(selector.slice(1))) {
+            out.push(child);
+          }
+          visit(child);
+        }
+      };
+      visit(this);
+      return out;
+    }
+    select() {}
+  }
+
+  const byId = new Map();
+  const root = new ElementMock('body');
+
+  function makeStaticEl(tag, id, extra = {}) {
+    const el = new ElementMock(tag, id);
+    Object.assign(el, extra);
+    if (id) byId.set(id, el);
+    root.appendChild(el);
+    return el;
+  }
+
+  const modeTabs = makeStaticEl('div', 'mode-tabs');
+  for (const mode of ['forward', 'reverse']) {
+    const b = new ElementMock('button');
+    b.className = 'mode-btn';
+    b.setAttribute('data-mode', mode);
+    modeTabs.appendChild(b);
+  }
+  makeStaticEl('label', 'amount-label');
+  makeStaticEl('input', 'input-amount', { value: '3000' });
+  const quickAmounts = makeStaticEl('div', 'quick-amounts');
+  for (const amt of ['1000', '3000', '5000', '10000']) {
+    const b = new ElementMock('button');
+    b.className = 'quick-btn';
+    b.setAttribute('data-amount', amt);
+    quickAmounts.appendChild(b);
+  }
+  makeStaticEl('button', 'reset-btn');
+  makeStaticEl('select', 'shipping-select', { value: 'nekopos' });
+  makeStaticEl('div', 'custom-shipping-wrap', { hidden: true });
+  makeStaticEl('input', 'input-custom-shipping', { value: '210' });
+  makeStaticEl('input', 'input-cost', { value: '0' });
+  makeStaticEl('input', 'input-extra-packing', { value: '0' });
+  const rakumaTiers = makeStaticEl('div', 'rakuma-tiers');
+  for (const r of ['10', '9', '8', '7', '6', '4.5']) {
+    const b = new ElementMock('button');
+    b.className = 'tier-btn';
+    b.setAttribute('data-rate', r);
+    rakumaTiers.appendChild(b);
+  }
+  makeStaticEl('p', 'rakuma-condition');
+  makeStaticEl('input', 'opt-include-box', { checked: true });
+  makeStaticEl('input', 'opt-save-prefs', { checked: false });
+  makeStaticEl('div', 'best-result-container');
+  makeStaticEl('div', 'comparison-list');
+  makeStaticEl('button', 'copy-result-btn');
+  makeStaticEl('div', 'toast');
+
+  const faqCount = (html.match(/class="faq-trigger"/g) || []).length;
+  for (let i = 1; i <= faqCount; i += 1) {
+    const panel = makeStaticEl('div', `faq-panel-${i}`, { hidden: true });
+    const trigger = makeStaticEl('button', null);
+    trigger.className = 'faq-trigger';
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-controls', panel.id);
+    const icon = new ElementMock('span');
+    icon.className = 'accordion-icon';
+    icon.textContent = '＋';
+    trigger.appendChild(icon);
+  }
+
+  const documentMock = {
+    readyState: 'loading',
+    body: root,
+    getElementById: (id) => byId.get(id) || null,
+    createElement: (tag) => new ElementMock(tag),
+    querySelectorAll: (sel) => root.querySelectorAll(sel),
+    addEventListener: (type, fn) => {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    execCommand: () => true
+  };
+
+  const windowMock = {
+    document: documentMock,
+    localStorage: {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => storageMap.set(k, String(v)),
+      removeItem: (k) => storageMap.delete(k)
+    },
+    navigator: {
+      clipboard: {
+        writeText: async (text) => {
+          clipboardText = text;
+        }
+      }
+    },
+    setTimeout,
+    clearTimeout
+  };
+  windowMock.window = windowMock;
+  windowMock.globalThis = windowMock;
+
+  const feeCode = fs.readFileSync(path.join(ROOT, 'data', 'fee-rules.js'), 'utf8');
+  const appCode = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'app.js'), 'utf8');
+  vm.runInNewContext(feeCode, windowMock);
+  vm.runInNewContext(appCode, windowMock);
+
+  for (const fn of listeners.get('DOMContentLoaded') || []) fn();
+
+  return {
+    window: windowMock,
+    document: documentMock,
+    storageMap,
+    getClipboard: () => clipboardText
+  };
+}
+
+test('calcFee: Mercari 10%, Rakuma 6-tier (10%~4.5%), Yahoo! 4.54% round + 10% tax floor', () => {
+  const { ENGINE } = loadEngine();
+
+  // Mercari
+  assert.equal(ENGINE.calcFee('mercari', 300, 10), 30);
+  assert.equal(ENGINE.calcFee('mercari', 999, 10), 99);
+  assert.equal(ENGINE.calcFee('mercari', 3000, 10), 300);
+
+  // Rakuma 6 tiers
+  assert.equal(ENGINE.calcFee('rakuma', 3000, 10), 300);
+  assert.equal(ENGINE.calcFee('rakuma', 3000, 9), 270);
+  assert.equal(ENGINE.calcFee('rakuma', 3000, 8), 240);
+  assert.equal(ENGINE.calcFee('rakuma', 3000, 7), 210);
+  assert.equal(ENGINE.calcFee('rakuma', 3000, 6), 180);
+  assert.equal(ENGINE.calcFee('rakuma', 3000, 4.5), 135);
+  assert.equal(ENGINE.calcFee('rakuma', 999, 4.5), 44); // 44.955 -> 44
+
+  // Yahoo! Flea Market (round(price * 0.0454) * 1.1 floored)
+  // 3000 * 0.0454 = 136.2 -> 136 -> 136 * 1.1 = 149.6 -> 149 (1 yen less than 5% = 150)
+  assert.equal(ENGINE.calcFee('yahoo', 3000, 10), 149);
+  // 1000 * 0.0454 = 45.4 -> 45 -> 45 * 1.1 = 49.5 -> 49
+  assert.equal(ENGINE.calcFee('yahoo', 1000, 10), 49);
+  // 300 * 0.0454 = 13.62 -> 14 -> 14 * 1.1 = 15.4 -> 15
+  assert.equal(ENGINE.calcFee('yahoo', 300, 10), 15);
+});
+
+test('calcForward: profit, margin, 10% discount simulation, and break-even price', () => {
+  const { ENGINE } = loadEngine();
+
+  const res = ENGINE.calcForward('mercari', {
+    price: 3000,
+    shipping: 210,
+    cost: 500,
+    extraPacking: 40,
+    rakumaRate: 10
+  });
+
+  // 3000 - 300 - 210 - 540 = 1950
+  assert.equal(res.fee, 300);
+  assert.equal(res.profit, 1950);
+  assert.equal(res.margin, 65);
+  // 10% off -> 2700 -> fee 270 -> 2700 - 270 - 210 - 540 = 1680
+  assert.equal(res.discountedPrice, 2700);
+  assert.equal(res.discountedProfit, 1680);
+  // Break-even: min p >= 300 where p - floor(p*0.1) >= 750 -> p = 834 (834 - 83 = 751 >= 750; 833 - 83 = 750 -> wait 833-83=750!)
+  assert.equal(res.breakEvenPrice, 833);
+  assert.ok(
+    res.breakEvenPrice - ENGINE.calcFee('mercari', res.breakEvenPrice, 10) - 750 >= 0
+  );
+  assert.ok(
+    res.breakEvenPrice - 1 - ENGINE.calcFee('mercari', res.breakEvenPrice - 1, 10) - 750 < 0
+  );
+});
+
+test('calcReverse: minimum exact listing price (ceil 1 yen) and suggested prices', () => {
+  const { ENGINE } = loadEngine();
+
+  for (const platform of ['mercari', 'rakuma', 'yahoo']) {
+    for (const targetProfit of [0, 500, 1950, 3000, 12345]) {
+      const res = ENGINE.calcReverse(platform, {
+        targetProfit,
+        shipping: 210,
+        cost: 300,
+        extraPacking: 20,
+        rakumaRate: 6
+      });
+      assert.ok(res.requiredPrice >= 300);
+      assert.ok(res.actualProfit >= targetProfit, `${platform} target ${targetProfit}`);
+      if (res.requiredPrice > 300) {
+        const prev = res.requiredPrice - 1;
+        const prevProfit = prev - ENGINE.calcFee(platform, prev, 6) - (210 + 300 + 20);
+        assert.ok(prevProfit < targetProfit, `${platform} should be minimal at ${res.requiredPrice}`);
+      }
+      for (const s of res.suggestedPrices) {
+        assert.ok(s.price >= res.requiredPrice);
+        assert.ok(s.profit >= targetProfit);
+      }
+    }
+  }
+});
+
+test('validation helpers: reject empty, NaN, Infinity, decimals, negative, scientific notation', () => {
+  const { ENGINE } = loadEngine();
+
+  assert.equal(ENGINE.validatePrice('', 300, 9999999), null);
+  assert.equal(ENGINE.validatePrice('299', 300, 9999999), null);
+  assert.equal(ENGINE.validatePrice('300', 300, 9999999), 300);
+  assert.equal(ENGINE.validatePrice('300.5', 300, 9999999), null);
+  assert.equal(ENGINE.validatePrice('1e3', 300, 9999999), null);
+  assert.equal(ENGINE.validatePrice('Infinity', 300, 9999999), null);
+  assert.equal(ENGINE.validatePrice('-100', 0, 9999999), null);
+  assert.equal(ENGINE.validateNonNegativeInt('', 9999999), 0);
+  assert.equal(ENGINE.validateNonNegativeInt('-1', 9999999), null);
+});
+
+test('UI integration: mode switch, Rakuma tiers, custom shipping, copy, FAQ, and opt-in storage', async () => {
+  const sb = createDomSandbox();
+  const best = sb.document.getElementById('best-result-container');
+  const list = sb.document.getElementById('comparison-list');
+  const copyBtn = sb.document.getElementById('copy-result-btn');
+
+  // Default: 3000 yen, Nekopos, Rakuma 10% -> Yahoo (149 fee + 210 ship = 359, profit 2641) wins
+  assert.ok(best.textContent.includes('Yahoo!フリマ'));
+  assert.ok(best.textContent.includes('2,641円'));
+  assert.equal(list.children.length, 3);
+
+  // Switch Rakuma tier to 4.5% -> Rakuma (135 fee + 200 ship = 335, profit 2665) wins
+  const tier45 = sb.document
+    .getElementById('rakuma-tiers')
+    .querySelectorAll('.tier-btn')
+    .find((b) => b.dataset.rate === '4.5');
+  tier45.dispatchEvent({ type: 'click' });
+  assert.ok(best.textContent.includes('楽天ラクマ'));
+  assert.ok(best.textContent.includes('2,665円'));
+
+  // Switch to reverse mode
+  const revBtn = sb.document
+    .getElementById('mode-tabs')
+    .querySelectorAll('.mode-btn')
+    .find((b) => b.dataset.mode === 'reverse');
+  revBtn.dispatchEvent({ type: 'click' });
+  assert.ok(best.textContent.includes('目標達成'));
+  assert.ok(list.textContent.includes('おすすめ出品価格'));
+
+  // Copy works
+  await copyBtn.dispatchEvent({ type: 'click' });
+  assert.ok(sb.getClipboard().includes('目標手取り'));
+
+  // Invalid input clears list and disables copy
+  const amtInput = sb.document.getElementById('input-amount');
+  amtInput.value = '-50';
+  amtInput.dispatchEvent({ type: 'input' });
+  assert.equal(list.children.length, 0);
+  assert.equal(copyBtn.disabled, true);
+  assert.ok(best.textContent.includes('入力値を確認してください'));
+
+  // Opt-in localStorage off by default, writes only when checked, deletes when unchecked
+  assert.equal(sb.storageMap.size, 0);
+  const saveToggle = sb.document.getElementById('opt-save-prefs');
+  saveToggle.checked = true;
+  saveToggle.dispatchEvent({ type: 'change' });
+  assert.equal(sb.storageMap.size, 1);
+
+  saveToggle.checked = false;
+  saveToggle.dispatchEvent({ type: 'change' });
+  assert.equal(sb.storageMap.size, 0);
+
+  // Corrupted storage falls back cleanly
+  const sbCorrupt = createDomSandbox({
+    furima_profit_prefs_v1: '{"savePrefs":true,"mode":"<script>","price":"NaN","rakumaRate":999}'
+  });
+  assert.ok(sbCorrupt.document.getElementById('best-result-container').textContent.includes('2,641円'));
+});
