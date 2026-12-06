@@ -139,9 +139,13 @@
             <label id="amount-label" for="input-amount" class="group-label">販売予定価格（円）</label>
             <button id="reset-btn" type="button" class="reset-btn">リセット</button>
           </div>
-          <div class="amount-box">
-            <input id="input-amount" type="number" inputmode="numeric" min="300" max="9999999" step="10" value="3000" class="num-input" aria-invalid="false" />
-            <span class="unit-suffix">円</span>
+          <div class="amount-row">
+            <button id="step-minus-btn" type="button" class="step-btn" aria-label="金額を100円下げる">-100円</button>
+            <div class="amount-box">
+              <input id="input-amount" type="number" inputmode="numeric" min="300" max="9999999" step="10" value="3000" class="num-input" aria-invalid="false" />
+              <span class="unit-suffix">円</span>
+            </div>
+            <button id="step-plus-btn" type="button" class="step-btn" aria-label="金額を100円上げる">+100円</button>
           </div>
           <div id="quick-amounts" class="quick-amounts" role="group" aria-label="金額のクイック入力">
             <button type="button" data-amount="1000" class="quick-btn" aria-pressed="false">1,000円</button>
@@ -174,14 +178,14 @@
             <div class="dim-box">
               <label for="input-cost" class="sub-label">仕入れ・原価</label>
               <div class="dim-box-row">
-                <input id="input-cost" type="number" inputmode="numeric" min="0" max="9999999" step="10" value="0" class="num-input num-input-sm" aria-invalid="false" />
+                <input id="input-cost" type="number" inputmode="numeric" min="0" max="9999999" step="10" value="" placeholder="0" class="num-input num-input-sm" aria-invalid="false" />
                 <span class="unit-suffix">円</span>
               </div>
             </div>
             <div class="dim-box">
               <label for="input-extra-packing" class="sub-label">その他資材費</label>
               <div class="dim-box-row">
-                <input id="input-extra-packing" type="number" inputmode="numeric" min="0" max="9999999" step="10" value="0" class="num-input num-input-sm" aria-invalid="false" />
+                <input id="input-extra-packing" type="number" inputmode="numeric" min="0" max="9999999" step="10" value="" placeholder="0" class="num-input num-input-sm" aria-invalid="false" />
                 <span class="unit-suffix">円</span>
               </div>
             </div>
@@ -226,7 +230,10 @@
         <section class="list-section" aria-label="3大フリマ一括比較結果">
           <div class="section-header-bar">
             <h2 class="section-heading">3大フリマ一括比較（手数料・送料・利益内訳）</h2>
-            <button id="copy-result-btn" type="button" class="copy-btn">結果をコピー</button>
+            <div class="section-header-actions">
+              <button id="sort-order-btn" type="button" class="sort-btn" aria-pressed="true">お得順</button>
+              <button id="copy-result-btn" type="button" class="copy-btn">結果をコピー</button>
+            </div>
           </div>
           <div id="comparison-list" class="comparison-list"></div>
         </section>
@@ -362,6 +369,9 @@
       </div>
     </section>
   </main>
+
+  <!-- Mobile Sticky Summary Bar -->
+  <div id="mobile-sticky-bar" class="mobile-sticky-bar" aria-live="polite"></div>
 
   <!-- Footer & Sources -->
   <footer class="site-footer">

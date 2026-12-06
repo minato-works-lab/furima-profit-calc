@@ -21,7 +21,7 @@ function loadEngine() {
   };
 }
 
-function createDomSandbox(initialStorage = {}) {
+function createDomSandbox(initialStorage = {}, initialSearch = '') {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const storageMap = new Map(Object.entries(initialStorage));
   const listeners = new Map();
@@ -147,6 +147,7 @@ function createDomSandbox(initialStorage = {}) {
       return out;
     }
     select() {}
+    scrollIntoView() {}
   }
 
   const byId = new Map();
@@ -168,7 +169,9 @@ function createDomSandbox(initialStorage = {}) {
     modeTabs.appendChild(b);
   }
   makeStaticEl('label', 'amount-label');
+  makeStaticEl('button', 'step-minus-btn');
   makeStaticEl('input', 'input-amount', { value: '3000' });
+  makeStaticEl('button', 'step-plus-btn');
   const quickAmounts = makeStaticEl('div', 'quick-amounts');
   for (const amt of ['1000', '3000', '5000', '10000']) {
     const b = new ElementMock('button');
@@ -180,8 +183,8 @@ function createDomSandbox(initialStorage = {}) {
   makeStaticEl('select', 'shipping-select', { value: 'nekopos' });
   makeStaticEl('div', 'custom-shipping-wrap', { hidden: true });
   makeStaticEl('input', 'input-custom-shipping', { value: '210' });
-  makeStaticEl('input', 'input-cost', { value: '0' });
-  makeStaticEl('input', 'input-extra-packing', { value: '0' });
+  makeStaticEl('input', 'input-cost', { value: '' });
+  makeStaticEl('input', 'input-extra-packing', { value: '' });
   const rakumaTiers = makeStaticEl('div', 'rakuma-tiers');
   for (const r of ['10', '9', '8', '7', '6', '4.5']) {
     const b = new ElementMock('button');
@@ -194,7 +197,9 @@ function createDomSandbox(initialStorage = {}) {
   makeStaticEl('input', 'opt-save-prefs', { checked: false });
   makeStaticEl('div', 'best-result-container');
   makeStaticEl('div', 'comparison-list');
+  makeStaticEl('button', 'sort-order-btn');
   makeStaticEl('button', 'copy-result-btn');
+  makeStaticEl('div', 'mobile-sticky-bar');
   makeStaticEl('div', 'toast');
 
   const faqCount = (html.match(/class="faq-trigger"/g) || []).length;
@@ -225,6 +230,8 @@ function createDomSandbox(initialStorage = {}) {
 
   const windowMock = {
     document: documentMock,
+    location: { search: initialSearch },
+    URLSearchParams,
     localStorage: {
       getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
       setItem: (k, v) => storageMap.set(k, String(v)),
@@ -410,4 +417,77 @@ test('UI integration: mode switch, Rakuma tiers, custom shipping, copy, FAQ, and
     furima_profit_prefs_v1: '{"savePrefs":true,"mode":"<script>","price":"NaN","rakumaRate":999}'
   });
   assert.ok(sbCorrupt.document.getElementById('best-result-container').textContent.includes('2,641円'));
+});
+
+test('UX improvements: URL params, steppers, Yahoo toggle, suggest tap, deficit recovery, sort order, empty cost', () => {
+  // 1. URL parameters override defaults & ignore invalid params
+  const sbUrl = createDomSandbox({}, '?shipping=post_mini&price=4500&rakuma=6');
+  assert.equal(sbUrl.document.getElementById('shipping-select').value, 'post_mini');
+  assert.equal(sbUrl.document.getElementById('input-amount').value, '4500');
+  assert.equal(sbUrl.document.getElementById('input-cost').value, '');
+  assert.ok(sbUrl.document.getElementById('rakuma-condition').textContent.includes('10回以上かつ50,000円以上'));
+
+  const sbBadUrl = createDomSandbox({}, '?shipping=evil&price=10&rakuma=1e1');
+  assert.equal(sbBadUrl.document.getElementById('shipping-select').value, 'nekopos');
+  assert.equal(sbBadUrl.document.getElementById('input-amount').value, '3000');
+
+  // 2. Steppers (-100 / +100) and lower clamp at 300
+  const sb = createDomSandbox();
+  const amtInput = sb.document.getElementById('input-amount');
+  const minusBtn = sb.document.getElementById('step-minus-btn');
+  const plusBtn = sb.document.getElementById('step-plus-btn');
+
+  plusBtn.dispatchEvent({ type: 'click' });
+  assert.equal(amtInput.value, '3100');
+  minusBtn.dispatchEvent({ type: 'click' });
+  assert.equal(amtInput.value, '3000');
+
+  amtInput.value = '350';
+  amtInput.dispatchEvent({ type: 'input' });
+  minusBtn.dispatchEvent({ type: 'click' });
+  assert.equal(amtInput.value, '300');
+
+  // 3. Empty cost behaves as 0
+  const costInput = sb.document.getElementById('input-cost');
+  costInput.value = '';
+  costInput.dispatchEvent({ type: 'input' });
+  assert.ok(sb.document.getElementById('best-result-container').textContent.length > 0);
+
+  // 4. Yahoo tooltip toggle (hidden by default, opens on click)
+  const list = sb.document.getElementById('comparison-list');
+  const yahooTipBtn = list.querySelectorAll('.tooltip-badge')[0];
+  const yahooNote = list.querySelectorAll('.yahoo-tooltip-note')[0];
+  assert.equal(yahooTipBtn.getAttribute('aria-expanded'), 'false');
+  assert.equal(yahooNote.hidden, true);
+  yahooTipBtn.dispatchEvent({ type: 'click' });
+  assert.equal(yahooTipBtn.getAttribute('aria-expanded'), 'true');
+  assert.equal(yahooNote.hidden, false);
+
+  // 5. Sort order toggle (best order -> fixed order)
+  const sortBtn = sb.document.getElementById('sort-order-btn');
+  assert.equal(sortBtn.textContent, 'お得順');
+  sortBtn.dispatchEvent({ type: 'click' });
+  assert.equal(sortBtn.textContent, '固定順');
+  assert.ok(list.children[0].textContent.includes('メルカリ'));
+
+  // 6. Reverse mode suggest chip click switches to forward mode
+  const revBtn = sb.document
+    .getElementById('mode-tabs')
+    .querySelectorAll('.mode-btn')
+    .find((b) => b.dataset.mode === 'reverse');
+  revBtn.dispatchEvent({ type: 'click' });
+  const suggestBtn = list.querySelectorAll('.suggest-chip-btn')[0];
+  assert.ok(suggestBtn, 'Suggest chip button should render in reverse mode');
+  suggestBtn.dispatchEvent({ type: 'click' });
+  assert.ok(sb.document.getElementById('amount-label').textContent.includes('販売予定価格'));
+
+  // 7. Deficit recovery button sets break-even price
+  costInput.value = '5000';
+  costInput.dispatchEvent({ type: 'input' });
+  const recoveryBtn = sb.document
+    .getElementById('best-result-container')
+    .querySelectorAll('.recovery-btn')[0];
+  assert.ok(recoveryBtn, 'Deficit recovery button should render when profit < 0');
+  recoveryBtn.dispatchEvent({ type: 'click' });
+  assert.ok(Number(amtInput.value) > 5000);
 });

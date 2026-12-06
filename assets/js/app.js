@@ -4,6 +4,7 @@
   const DATA = global.FURIMA_PROFIT_DATA;
   const STORAGE_KEY = 'furima_profit_prefs_v1';
   const ALLOWED_MODES = new Set(['forward', 'reverse']);
+  const ALLOWED_RAKUMA_STRINGS = new Set(['10', '9', '8', '7', '6', '4.5']);
   const ALLOWED_RAKUMA_RATES = new Set([10, 9, 8, 7, 6, 4.5]);
 
   function createEl(tag, options) {
@@ -310,6 +311,7 @@
         : DATA.DEFAULTS.rakumaRate;
       const includeBox =
         typeof parsed.includeBox === 'boolean' ? parsed.includeBox : DATA.DEFAULTS.includeBox;
+      const sortByBest = typeof parsed.sortByBest === 'boolean' ? parsed.sortByBest : true;
 
       return {
         mode,
@@ -321,6 +323,7 @@
         extraPacking,
         rakumaRate,
         includeBox,
+        sortByBest,
         savePrefs: true
       };
     } catch {
@@ -328,8 +331,55 @@
     }
   }
 
+  function loadUrlOverrides() {
+    try {
+      const search = global.location && typeof global.location.search === 'string'
+        ? global.location.search
+        : '';
+      if (!search) return {};
+      const params = new URLSearchParams(search);
+      const out = {};
+
+      const shippingParam = params.get('shipping');
+      if (shippingParam && Object.prototype.hasOwnProperty.call(PRESET_MAP, shippingParam)) {
+        out.shippingId = shippingParam;
+        if (shippingParam === 'custom') {
+          const cs = validateNonNegativeInt(params.get('customShipping'), DATA.MAX_PRICE);
+          if (cs !== null && params.has('customShipping')) {
+            out.customShipping = cs;
+          }
+        }
+      }
+
+      const modeParam = params.get('mode');
+      if (modeParam && ALLOWED_MODES.has(modeParam)) {
+        out.mode = modeParam;
+      }
+
+      if (params.has('price')) {
+        const p = validatePrice(params.get('price'), DATA.MIN_LISTING_PRICE, DATA.MAX_PRICE);
+        if (p !== null) out.price = p;
+      }
+
+      if (params.has('targetProfit')) {
+        const tp = validatePrice(params.get('targetProfit'), 0, DATA.MAX_PRICE);
+        if (tp !== null) out.targetProfit = tp;
+      }
+
+      const rakumaParam = params.get('rakuma');
+      if (rakumaParam && ALLOWED_RAKUMA_STRINGS.has(rakumaParam.trim())) {
+        out.rakumaRate = Number(rakumaParam.trim());
+      }
+
+      return out;
+    } catch {
+      return {};
+    }
+  }
+
   function boot() {
     const saved = loadSavedPreferences();
+    const urlOverrides = loadUrlOverrides();
     const state = {
       mode: saved ? saved.mode : DATA.DEFAULTS.mode,
       price: saved ? saved.price : DATA.DEFAULTS.price,
@@ -340,12 +390,16 @@
       extraPacking: saved ? saved.extraPacking : DATA.DEFAULTS.extraPacking,
       rakumaRate: saved ? saved.rakumaRate : DATA.DEFAULTS.rakumaRate,
       includeBox: saved ? saved.includeBox : DATA.DEFAULTS.includeBox,
-      savePrefs: saved ? true : false
+      sortByBest: saved ? saved.sortByBest : true,
+      savePrefs: saved ? true : false,
+      ...urlOverrides
     };
 
     const elModeTabs = document.getElementById('mode-tabs');
     const elAmountLabel = document.getElementById('amount-label');
     const elInputAmount = document.getElementById('input-amount');
+    const elStepMinusBtn = document.getElementById('step-minus-btn');
+    const elStepPlusBtn = document.getElementById('step-plus-btn');
     const elQuickAmounts = document.getElementById('quick-amounts');
     const elResetBtn = document.getElementById('reset-btn');
     const elShippingSelect = document.getElementById('shipping-select');
@@ -359,7 +413,9 @@
     const elSavePrefs = document.getElementById('opt-save-prefs');
     const elBestContainer = document.getElementById('best-result-container');
     const elComparisonList = document.getElementById('comparison-list');
+    const elSortOrderBtn = document.getElementById('sort-order-btn');
     const elCopyBtn = document.getElementById('copy-result-btn');
+    const elMobileStickyBar = document.getElementById('mobile-sticky-bar');
     const elToast = document.getElementById('toast');
 
     if (
@@ -402,7 +458,8 @@
           cost: validateNonNegativeInt(state.cost, DATA.MAX_PRICE) ?? 0,
           extraPacking: validateNonNegativeInt(state.extraPacking, DATA.MAX_PRICE) ?? 0,
           rakumaRate: state.rakumaRate,
-          includeBox: Boolean(state.includeBox)
+          includeBox: Boolean(state.includeBox),
+          sortByBest: Boolean(state.sortByBest)
         })
       );
     }
@@ -417,6 +474,13 @@
         elShippingSelect.appendChild(opt);
       }
       elShippingSelect.value = state.shippingId;
+    }
+
+    function formatOptionalField(val) {
+      if (val === '' || val === null || val === undefined) return '';
+      const num = parseStrictInt(val);
+      if (num === 0) return '';
+      return String(val);
     }
 
     function syncInputsFromState() {
@@ -438,11 +502,16 @@
       const isCustom = state.shippingId === 'custom';
       elCustomShippingWrap.hidden = !isCustom;
       elInputCustomShipping.value = String(state.customShipping);
-      elInputCost.value = String(state.cost);
-      elInputExtraPacking.value = String(state.extraPacking);
+      elInputCost.value = formatOptionalField(state.cost);
+      elInputExtraPacking.value = formatOptionalField(state.extraPacking);
 
       elIncludeBox.checked = Boolean(state.includeBox);
       elSavePrefs.checked = Boolean(state.savePrefs);
+
+      if (elSortOrderBtn) {
+        elSortOrderBtn.textContent = state.sortByBest ? 'お得順' : '固定順';
+        elSortOrderBtn.setAttribute('aria-pressed', String(state.sortByBest));
+      }
 
       elRakumaTiers.querySelectorAll('.tier-btn').forEach((btn) => {
         const rate = Number(btn.dataset.rate);
@@ -463,6 +532,56 @@
       });
     }
 
+    function applyBreakEvenPrice(price) {
+      state.mode = 'forward';
+      state.price = price;
+      syncInputsFromState();
+      persistPreferences();
+      render();
+      showToast(`損益分岐点（${formatYen(price)}）を販売価格にセットしました`);
+    }
+
+    function updateMobileStickyBar(info) {
+      if (!elMobileStickyBar) return;
+      clearChildren(elMobileStickyBar);
+
+      if (info.isError) {
+        elMobileStickyBar.appendChild(
+          createEl('span', { className: 'sticky-bar-error', text: info.message })
+        );
+        return;
+      }
+
+      const textCol = createEl('div', { className: 'sticky-bar-info' });
+      const titleLine = createEl('div', { className: 'sticky-bar-label' });
+      titleLine.appendChild(
+        createEl('span', { className: `badge ${info.badgeClass}`, text: info.platformName })
+      );
+      titleLine.appendChild(createEl('span', { text: info.metricLabel }));
+
+      const valueLine = createEl('div', {
+        className: `sticky-bar-value ${info.isDeficit ? 'is-deficit' : ''}`,
+        text: info.valueText
+      });
+
+      textCol.appendChild(titleLine);
+      textCol.appendChild(valueLine);
+
+      const jumpBtn = createEl('button', {
+        className: 'sticky-bar-btn',
+        text: '結果を見る',
+        attrs: { type: 'button' }
+      });
+      jumpBtn.addEventListener('click', () => {
+        if (typeof elBestContainer.scrollIntoView === 'function') {
+          elBestContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+
+      elMobileStickyBar.appendChild(textCol);
+      elMobileStickyBar.appendChild(jumpBtn);
+    }
+
     function renderAlert(title, desc) {
       clearChildren(elBestContainer);
       clearChildren(elComparisonList);
@@ -476,6 +595,8 @@
       card.appendChild(createEl('h2', { className: 'alert-title', text: title }));
       card.appendChild(createEl('p', { className: 'alert-desc', text: desc }));
       elBestContainer.appendChild(card);
+
+      updateMobileStickyBar({ isError: true, message: title });
     }
 
     function render() {
@@ -535,14 +656,25 @@
         const best = sorted[0];
         const mercariRes = results.find((r) => r.platform === 'mercari');
         const diffVsMercari = best.profit - mercariRes.profit;
+        const displayResults = state.sortByBest ? sorted : results;
 
         renderForwardBest(best, diffVsMercari, preset);
-        renderForwardCards(results, best.platform);
+        renderForwardCards(displayResults, best.platform, mercariRes.profit);
+
+        const pInfo = DATA.PLATFORMS[best.platform];
+        updateMobileStickyBar({
+          isError: false,
+          platformName: pInfo.name,
+          badgeClass: pInfo.badgeClass,
+          metricLabel: '最高手取り',
+          valueText: formatYen(best.profit),
+          isDeficit: best.profit < 0
+        });
 
         lastCopyText = [
           `【販売価格 ${formatYen(validAmount)} の手取り試算】`,
           `発送方法: ${preset.label}`,
-          ...results.map((r) => {
+          ...displayResults.map((r) => {
             const pName = DATA.PLATFORMS[r.platform].name;
             return `${pName}: 純利益 ${formatYen(r.profit)}（利益率 ${r.margin.toFixed(1)}% / 手数料 ${formatYen(r.fee)} / 送料 ${formatYen(r.shipping)}）`;
           }),
@@ -572,21 +704,41 @@
           return;
         }
 
-        const sorted = [...validResults].sort((a, b) => a.requiredPrice - b.requiredPrice);
-        const best = sorted[0];
+        const sortedAll = [...results].sort((a, b) => {
+          if (a.requiredPrice === null && b.requiredPrice === null) return 0;
+          if (a.requiredPrice === null) return 1;
+          if (b.requiredPrice === null) return -1;
+          return a.requiredPrice - b.requiredPrice;
+        });
+        const best = sortedAll[0];
         const mercariRes = results.find((r) => r.platform === 'mercari');
         const diffVsMercari =
           mercariRes && mercariRes.requiredPrice !== null
             ? mercariRes.requiredPrice - best.requiredPrice
             : 0;
+        const displayResults = state.sortByBest ? sortedAll : results;
 
         renderReverseBest(best, diffVsMercari, validAmount, preset);
-        renderReverseCards(results, best.platform);
+        renderReverseCards(
+          displayResults,
+          best.platform,
+          mercariRes ? mercariRes.requiredPrice : null
+        );
+
+        const pInfo = DATA.PLATFORMS[best.platform];
+        updateMobileStickyBar({
+          isError: false,
+          platformName: pInfo.name,
+          badgeClass: pInfo.badgeClass,
+          metricLabel: '最安必要売価',
+          valueText: formatYen(best.requiredPrice),
+          isDeficit: false
+        });
 
         lastCopyText = [
           `【目標手取り ${formatYen(validAmount)} の必要売価】`,
           `発送方法: ${preset.label}`,
-          ...results.map((r) => {
+          ...displayResults.map((r) => {
             const pName = DATA.PLATFORMS[r.platform].name;
             return r.requiredPrice !== null
               ? `${pName}: ${formatYen(r.requiredPrice)}（手数料 ${formatYen(r.fee)} / 送料 ${formatYen(r.shipping)} / 実手取り ${formatYen(r.actualProfit)}）`
@@ -643,6 +795,16 @@
           text: `10%値下げ時（${formatYen(best.discountedPrice)}）の手取り：${formatYen(best.discountedProfit)} ／ 損益分岐点：${best.breakEvenPrice !== null ? formatYen(best.breakEvenPrice) : '上限超過'}`
         })
       );
+
+      if (best.profit < 0 && best.breakEvenPrice !== null) {
+        const recBtn = createEl('button', {
+          className: 'recovery-btn',
+          text: `赤字回避：損益分岐点（${formatYen(best.breakEvenPrice)}）をセット`,
+          attrs: { type: 'button' }
+        });
+        recBtn.addEventListener('click', () => applyBreakEvenPrice(best.breakEvenPrice));
+        body.appendChild(recBtn);
+      }
 
       const priceBox = createEl('div', { className: 'best-price-box' });
       priceBox.appendChild(
@@ -753,38 +915,48 @@
         pid === 'rakuma' ? `選択中 ${state.rakumaRate}%（税込）` : pInfo.feeRuleLabel;
       feeMeta.appendChild(createEl('span', { text: rateText }));
 
+      let noteEl = null;
       if (pInfo.feeTooltip) {
+        const noteId = `fee-note-${pid}`;
         const tipBtn = createEl('button', {
           className: 'tooltip-badge',
           text: '1円差の理由 ?',
           attrs: {
             type: 'button',
-            title: pInfo.feeTooltip,
-            'aria-label': pInfo.feeTooltip
+            'aria-expanded': 'false',
+            'aria-controls': noteId
           }
         });
+        noteEl = createEl('p', {
+          className: 'yahoo-tooltip-note',
+          text: pInfo.feeTooltip,
+          attrs: { id: noteId }
+        });
+        noteEl.hidden = true;
+
+        tipBtn.addEventListener('click', () => {
+          const isOpen = tipBtn.getAttribute('aria-expanded') === 'true';
+          tipBtn.setAttribute('aria-expanded', String(!isOpen));
+          noteEl.hidden = isOpen;
+        });
+
         feeMeta.appendChild(tipBtn);
       }
+
       header.appendChild(feeMeta);
       card.appendChild(header);
 
-      if (pInfo.feeTooltip) {
-        card.appendChild(
-          createEl('p', {
-            className: 'yahoo-tooltip-note',
-            text: pInfo.feeTooltip
-          })
-        );
+      if (noteEl) {
+        card.appendChild(noteEl);
       }
     }
 
-    function renderForwardCards(results, bestPlatform) {
+    function renderForwardCards(results, bestPlatform, mercariProfit) {
       clearChildren(elComparisonList);
-      const mercariRes = results.find((r) => r.platform === 'mercari');
 
       for (const r of results) {
         const isBest = r.platform === bestPlatform;
-        const diff = r.profit - mercariRes.profit;
+        const diff = r.profit - mercariProfit;
         const diffText =
           r.platform !== 'mercari' && diff > 0 ? `メルカリ+${formatYen(diff)}` : null;
 
@@ -838,19 +1010,28 @@
         }
         card.appendChild(breakdownGrid);
 
+        if (r.profit < 0 && r.breakEvenPrice !== null) {
+          const recBtn = createEl('button', {
+            className: 'recovery-btn',
+            text: `損益分岐点（${formatYen(r.breakEvenPrice)}）を販売価格にセット`,
+            attrs: { type: 'button' }
+          });
+          recBtn.addEventListener('click', () => applyBreakEvenPrice(r.breakEvenPrice));
+          card.appendChild(recBtn);
+        }
+
         elComparisonList.appendChild(card);
       }
     }
 
-    function renderReverseCards(results, bestPlatform) {
+    function renderReverseCards(results, bestPlatform, mercariRequiredPrice) {
       clearChildren(elComparisonList);
-      const mercariRes = results.find((r) => r.platform === 'mercari');
 
       for (const r of results) {
         const isBest = r.platform === bestPlatform;
         const diff =
-          mercariRes && mercariRes.requiredPrice !== null && r.requiredPrice !== null
-            ? mercariRes.requiredPrice - r.requiredPrice
+          mercariRequiredPrice !== null && r.requiredPrice !== null
+            ? mercariRequiredPrice - r.requiredPrice
             : 0;
         const diffText =
           r.platform !== 'mercari' && diff > 0 ? `メルカリより-${formatYen(diff)}` : null;
@@ -903,17 +1084,25 @@
             suggestBox.appendChild(
               createEl('div', {
                 className: 'suggest-title',
-                text: 'おすすめ出品価格（通りやすい価格帯）'
+                text: 'おすすめ出品価格（タップで順算モードにセット）'
               })
             );
             const chips = createEl('div', { className: 'suggest-chips' });
             for (const s of r.suggestedPrices) {
-              chips.appendChild(
-                createEl('span', {
-                  className: 'suggest-chip',
-                  text: `${formatYen(s.price)}（手取り ${formatYen(s.profit)}）`
-                })
-              );
+              const btn = createEl('button', {
+                className: 'suggest-chip-btn',
+                text: `${formatYen(s.price)}（手取り ${formatYen(s.profit)}）`,
+                attrs: { type: 'button' }
+              });
+              btn.addEventListener('click', () => {
+                state.mode = 'forward';
+                state.price = s.price;
+                syncInputsFromState();
+                persistPreferences();
+                render();
+                showToast(`${formatYen(s.price)}を順算モードにセットしました`);
+              });
+              chips.appendChild(btn);
             }
             suggestBox.appendChild(chips);
             card.appendChild(suggestBox);
@@ -925,6 +1114,38 @@
     }
 
     // --- Event Listeners ---
+    [elInputAmount, elInputCost, elInputExtraPacking, elInputCustomShipping].forEach((inputEl) => {
+      if (!inputEl) return;
+      inputEl.addEventListener('focus', (e) => {
+        if (typeof e.target.select === 'function') {
+          e.target.select();
+        }
+      });
+    });
+
+    function stepAmount(delta) {
+      const minVal = state.mode === 'forward' ? DATA.MIN_LISTING_PRICE : 0;
+      const fallbackVal = state.mode === 'forward' ? DATA.DEFAULTS.price : DATA.DEFAULTS.targetProfit;
+      const raw = state.mode === 'forward' ? state.price : state.targetProfit;
+      const current = validatePrice(raw, minVal, DATA.MAX_PRICE) ?? fallbackVal;
+      const next = Math.min(DATA.MAX_PRICE, Math.max(minVal, current + delta));
+      if (state.mode === 'forward') {
+        state.price = next;
+      } else {
+        state.targetProfit = next;
+      }
+      syncInputsFromState();
+      persistPreferences();
+      render();
+    }
+
+    if (elStepMinusBtn) {
+      elStepMinusBtn.addEventListener('click', () => stepAmount(-100));
+    }
+    if (elStepPlusBtn) {
+      elStepPlusBtn.addEventListener('click', () => stepAmount(100));
+    }
+
     elModeTabs.addEventListener('click', (e) => {
       const btn = e.target.closest('.mode-btn');
       if (!btn || !ALLOWED_MODES.has(btn.dataset.mode)) return;
@@ -1012,9 +1233,19 @@
       showToast(state.savePrefs ? '入力条件の保存を有効にしました' : '保存データを削除しました');
     });
 
+    if (elSortOrderBtn) {
+      elSortOrderBtn.addEventListener('click', () => {
+        state.sortByBest = !state.sortByBest;
+        syncInputsFromState();
+        persistPreferences();
+        render();
+      });
+    }
+
     elResetBtn.addEventListener('click', () => {
       const keepSave = state.savePrefs;
-      Object.assign(state, DATA.DEFAULTS, { savePrefs: keepSave });
+      const keepSort = state.sortByBest;
+      Object.assign(state, DATA.DEFAULTS, { savePrefs: keepSave, sortByBest: keepSort });
       syncInputsFromState();
       persistPreferences();
       render();
