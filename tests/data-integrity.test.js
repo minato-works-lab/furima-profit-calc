@@ -103,6 +103,8 @@ test('index.html: GSC, GA4/GTM, CSP, JSON-LD, PR10 links, sources, and sister li
   assert.ok(html.includes('https://support.yahoo-net.jp/SccPaypayfleamarket/s/article/H000008384'));
   assert.ok(html.includes('Minato Works'));
   assert.ok(html.includes('minato.works.lab@gmail.com'));
+  assert.ok(html.includes('https://minato-works-lab.github.io/'), 'Must link to Minato Works portal');
+  assert.ok(html.includes('https://minato-works-lab.github.io/privacy.html'), 'Must link to privacy policy');
 });
 
 test('static SEO & asset files: favicon.svg, og-image.png, robots.txt, sitemap.xml', () => {
