@@ -427,9 +427,19 @@ test('UX improvements: URL params, steppers, Yahoo toggle, suggest tap, deficit 
   assert.equal(sbUrl.document.getElementById('input-cost').value, '');
   assert.ok(sbUrl.document.getElementById('rakuma-condition').textContent.includes('10回以上かつ50,000円以上'));
 
-  const sbBadUrl = createDomSandbox({}, '?shipping=evil&price=10&rakuma=1e1');
+  const sbBadUrl = createDomSandbox({}, '?shipping=evil&price=10&rakuma=1e1&box=abc');
   assert.equal(sbBadUrl.document.getElementById('shipping-select').value, 'nekopos');
   assert.equal(sbBadUrl.document.getElementById('input-amount').value, '3000');
+  assert.equal(sbBadUrl.document.getElementById('opt-include-box').checked, true);
+
+  const sbBoxOff = createDomSandbox({}, '?shipping=post_mini&box=0');
+  assert.equal(sbBoxOff.document.getElementById('shipping-select').value, 'post_mini');
+  assert.equal(sbBoxOff.document.getElementById('opt-include-box').checked, false);
+  assert.ok(sbBoxOff.document.getElementById('best-result-container').textContent.includes('送料 160円'));
+
+  const sbBoxOn = createDomSandbox({}, '?shipping=post_mini&box=1');
+  assert.equal(sbBoxOn.document.getElementById('opt-include-box').checked, true);
+  assert.ok(sbBoxOn.document.getElementById('best-result-container').textContent.includes('送料・資材費込 180円'));
 
   // 2. Steppers (-100 / +100) and lower clamp at 300
   const sb = createDomSandbox();

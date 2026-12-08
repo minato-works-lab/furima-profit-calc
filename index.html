@@ -11,7 +11,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="q5-9e9ZIeL9qII5chOtDqOf5WzGTGsuzAVTVW-B_Khg" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self'; img-src 'self' data: https://hbb.afl.rakuten.co.jp https://thumbnail.image.rakuten.co.jp https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self'; img-src 'self' data: https://hbb.afl.rakuten.co.jp https://thumbnail.image.rakuten.co.jp https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; frame-src https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <title>フリマ利益・売価逆算シミュレーター【2026年最新】メルカリ・楽天ラクマ・Yahoo!フリマ一括比較</title>
   <meta name="description" content="メルカリ・楽天ラクマ（4.5%〜10%）・Yahoo!フリマ（5%）の販売手数料と送料・専用資材費を差し引いた手取り利益や、目標手取りから逆算した必要出品価格を3秒で一括比較できる無料ツール。" />
   <link rel="canonical" href="https://minato-works-lab.github.io/furima-profit-calc/" />
@@ -96,24 +96,27 @@
   <script defer src="./assets/js/app.js"></script>
 </head>
 <body>
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-TTFPQK7Z" height="0" width="0" class="gtm-noscript" title="Google Tag Manager"></iframe></noscript>
   <!-- Header -->
   <header class="site-header">
     <div class="container header-inner">
       <div class="header-top">
-        <a href="#top" id="top" class="brand-link">
-          <div class="brand-mark" aria-hidden="true">¥</div>
+        <div class="brand-group" id="top">
+          <a href="https://minato-works-lab.github.io/" class="brand-mark-link" aria-label="Minato Works ポータルへ移動">
+            <span class="brand-mark" aria-hidden="true">M</span>
+          </a>
           <div class="brand-text">
-            <span class="brand-kicker">Minato Works</span>
-            <h1 class="site-title">フリマ利益・売価逆算シミュレーター</h1>
+            <a href="https://minato-works-lab.github.io/" class="brand-kicker-link">Minato Works</a>
+            <h1 class="site-title"><a href="#top" class="site-title-link">フリマ利益・売価逆算シミュレーター</a></h1>
           </div>
-        </a>
+        </div>
         <span class="verified-badge">
           <span class="verified-dot" aria-hidden="true"></span>
           2026/12/06 確認済
         </span>
       </div>
       <nav class="header-nav" aria-label="ページ内およびツールナビゲーション">
-        <a href="https://minato-works-lab.github.io/furima-shipping-calc/" class="nav-chip nav-chip-sister">送料シミュレーターへ↗</a>
+        <a href="https://minato-works-lab.github.io/furima-shipping-calc/" class="nav-chip nav-chip-sister">送料シミュレーターへ →</a>
         <a href="#faq-section" class="nav-chip">よくある質問</a>
         <a href="#pr-section" class="nav-chip">梱包グッズ</a>
         <a href="https://minato-works-lab.github.io/" class="nav-chip">全ツール一覧</a>
@@ -394,7 +397,7 @@
       </div>
       <div class="footer-meta">
         <span>運営：<a href="https://minato-works-lab.github.io/" class="footer-link">Minato Works</a>（ミナト）｜※本ページの一部リンクはプロモーション（PR）を含みます。</span>
-        <span><a href="https://minato-works-lab.github.io/privacy.html" class="footer-link">プライバシーポリシー</a> ｜ お問い合わせ：<a href="mailto:minato.works.lab@gmail.com" class="footer-link">minato.works.lab@gmail.com</a></span>
+        <span><a href="https://minato-works-lab.github.io/privacy.html" class="footer-link">プライバシーポリシー</a> ｜ <a href="https://x.com/minato_work_lab" target="_blank" rel="noopener noreferrer" class="footer-link">X (@minato_work_lab)</a> ｜ お問い合わせ：<a href="mailto:minato.works.lab@gmail.com" class="footer-link">minato.works.lab@gmail.com</a></span>
       </div>
     </div>
   </footer>

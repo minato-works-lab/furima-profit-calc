@@ -351,6 +351,13 @@
         }
       }
 
+      const boxParam = params.get('box');
+      if (boxParam === '0') {
+        out.includeBox = false;
+      } else if (boxParam === '1') {
+        out.includeBox = true;
+      }
+
       const modeParam = params.get('mode');
       if (modeParam && ALLOWED_MODES.has(modeParam)) {
         out.mode = modeParam;
