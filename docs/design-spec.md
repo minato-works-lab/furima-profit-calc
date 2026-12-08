@@ -1,8 +1,9 @@
 # フリマ利益・売価逆算シミュレーター 画面仕様・システム設計書
 
 - **公開URL:** `https://minato-works-lab.github.io/furima-profit-calc/`
+- **公式ポータル:** [Minato Works](https://minato-works-lab.github.io/)（[プライバシーポリシー](https://minato-works-lab.github.io/privacy.html)）
 - **連携ツール:** [フリマ送料 最安シミュレーター](https://minato-works-lab.github.io/furima-shipping-calc/)
-- **最終更新:** 2026年12月6日
+- **最終更新:** 2026年12月8日
 
 ---
 
