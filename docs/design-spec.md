@@ -79,13 +79,14 @@ furima-profit-calc/
 
 ### 4.4 URL パラメータ連携と操作性機能
 
-- **URL パラメータ受信（`loadUrlOverrides`）：** `shipping`, `customShipping`, `mode`, `price`, `targetProfit`, `rakuma` をホワイトリスト検証付きで受け取る（優先順位：`URLパラメータ > localStorage > DEFAULTS`）。
+- **URL パラメータ受信（`loadUrlOverrides`）：** `shipping`, `customShipping`, `box`（`'0'`／`'1'` で専用資材費込み切替）, `mode`, `price`, `targetProfit`, `rakuma` をホワイトリスト検証付きで受け取る（優先順位：`URLパラメータ > localStorage > DEFAULTS`）。
 - **入力支援：** `±100円` ステッパー（上下限クランプ）、原価・資材費の `placeholder="0"`（空欄＝0円扱い）、フォーカス時全選択、専用資材費込み切替、お得順／固定順ソート切替、Yahoo! 1円差トグル解説、結果クリップボードコピー。
 
 ---
 
 ## 5. UI/UX・レスポンシブ設計
 
+- **カラー＆ヘッダー：** 第1弾・ポータルとデザインシステムを統一。ヘッダー `[M]`＋`Minato Works` ロゴリンクは公式ポータル（`/`）へ、タイトル（`<h1>`）は `#top` アンカーとしてHTML5非ネスト構造を維持。ナビの姉妹ツールリンクは同一タブ遷移の `→` 矢印で表記する。
 - **PC（1024px以上）：** 左入力パネル（`390px` sticky）＋右結果（最適ハイライト＋3社比較カード）の2カラム構成。
 - **SP（1023px以下）：** 1カラム縦積みに加え、画面下部に最適結果を常時表示する **追従サマリーバー（`#mobile-sticky-bar`）** と「結果を見る」ジャンプボタンを配置。
 
@@ -93,9 +94,9 @@ furima-profit-calc/
 
 ## 6. セキュリティ・計測・テスト
 
-- **XSS / CSP 対策：** `innerHTML`・`eval`・`new Function` 不使用（`createElement`＋`textContent` のみ）、CSP メタタグによる実行元制限、厳格な整数・ホワイトリスト検証。
+- **XSS / CSP 対策：** `innerHTML`・`eval`・`new Function` 不使用（`createElement`＋`textContent` のみ）、CSP メタタグ（`frame-src` は `https://www.googletagmanager.com` のみ許可）による実行元制限、厳格な整数・ホワイトリスト検証。
 - **プライバシー：** `localStorage`（`furima_profit_prefs_v1`）は初期 OFF のオプトイン方式。OFF 時は即座に `removeItem` で削除し、PII は保存しない。
-- **SEO・計測：** GSC 認証タグ、GTM/GA4（`GTM-TTFPQK7Z`）、JSON-LD（`WebApplication` + `FAQPage`）、OGP、`sitemap.xml`、`robots.txt`。
+- **SEO・計測：** GSC 認証タグ、GTM/GA4（`GTM-TTFPQK7Z`、`<noscript>` 併用）、JSON-LD（`WebApplication` + `FAQPage`）、OGP、`sitemap.xml`、`robots.txt`。フッターに公式 X（`@minato_work_lab`）導線を掲載。
 - **テスト実行：**
   ```bash
   node --test tests/*.test.js

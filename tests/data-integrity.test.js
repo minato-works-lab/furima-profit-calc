@@ -72,7 +72,12 @@ test('index.html: GSC, GA4/GTM, CSP, JSON-LD, PR10 links, sources, and sister li
   );
   assert.ok(html.includes('https://www.googletagmanager.com/gtm.js?id=GTM-TTFPQK7Z'), 'GTM tag must exist');
   assert.ok(html.includes('http-equiv="Content-Security-Policy"'), 'CSP meta tag must exist');
+  assert.ok(html.includes('frame-src https://www.googletagmanager.com;'), 'CSP must allow minimal GTM frame-src');
   assert.ok(html.includes('name="referrer" content="strict-origin-when-cross-origin"'));
+  assert.ok(
+    html.includes('<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-TTFPQK7Z" height="0" width="0" class="gtm-noscript" title="Google Tag Manager"></iframe></noscript>'),
+    'GTM noscript iframe must use class="gtm-noscript" without inline style'
+  );
 
   const scriptSrcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(scriptSrcs, [
@@ -99,12 +104,14 @@ test('index.html: GSC, GA4/GTM, CSP, JSON-LD, PR10 links, sources, and sister li
   assert.ok(html.includes('PR</span>'));
 
   assert.ok(html.includes('https://minato-works-lab.github.io/furima-shipping-calc/'), 'Must link to sister tool');
+  assert.ok(html.includes('送料シミュレーターへ →'), 'Same-tab sister link should use right arrow');
   assert.ok(html.includes('https://help.jp.mercari.com/guide/articles/65/'));
   assert.ok(html.includes('https://support.yahoo-net.jp/SccPaypayfleamarket/s/article/H000008384'));
   assert.ok(html.includes('Minato Works'));
   assert.ok(html.includes('minato.works.lab@gmail.com'));
   assert.ok(html.includes('https://minato-works-lab.github.io/'), 'Must link to Minato Works portal');
   assert.ok(html.includes('https://minato-works-lab.github.io/privacy.html'), 'Must link to privacy policy');
+  assert.ok(html.includes('href="https://x.com/minato_work_lab"'), 'Must link to official X account');
 });
 
 test('static SEO & asset files: favicon.svg, og-image.png, robots.txt, sitemap.xml', () => {
