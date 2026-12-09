@@ -110,10 +110,7 @@
             <h1 class="site-title"><a href="#top" class="site-title-link">フリマ利益・売価逆算シミュレーター</a></h1>
           </div>
         </div>
-        <span class="verified-badge">
-          <span class="verified-dot" aria-hidden="true"></span>
-          2026/12/06 確認済
-        </span>
+        <span class="verified-meta">2026/12/06 公式確認</span>
       </div>
       <nav class="header-nav" aria-label="ページ内およびツールナビゲーション">
         <a href="https://minato-works-lab.github.io/furima-shipping-calc/" class="nav-chip nav-chip-sister">送料シミュレーターへ →</a>
@@ -125,6 +122,7 @@
   </header>
 
   <main class="container main-content">
+    <p class="tool-premise">メルカリ・楽天ラクマ（6段階）・Yahoo!フリマの公式手数料と送料から、手取り利益と必要出品価格を算出（2026年12月確認・端末内計算）</p>
     <div class="workspace-grid">
       <!-- Input Panel -->
       <section class="card input-card" aria-label="利益・売価の計算条件入力">
@@ -241,11 +239,21 @@
           </div>
           <div id="comparison-list" class="comparison-list"></div>
         </section>
+
+        <aside class="calc-basis" aria-label="計算根拠と端数処理">
+          <h3 class="calc-basis-title">計算根拠・端数ルール</h3>
+          <ul class="calc-basis-list">
+            <li>メルカリ：販売価格 × 10%（1円未満切り捨て）</li>
+            <li>楽天ラクマ：販売価格 × 選択料率 4.5%〜10%（税込・1円未満切り捨て）</li>
+            <li>Yahoo!フリマ：税抜 4.54%（1円未満四捨五入）＋ 消費税 10%（1円未満切り捨て）</li>
+            <li>逆算モードは目標手取りを1円も割り込まない最小の整数出品価格（300円以上）を算出。入力値はブラウザ内のみで処理し外部送信しません（<a href="#footer-sources" class="calc-basis-link">公式出典一覧</a>）。</li>
+          </ul>
+        </aside>
       </div>
     </div>
 
     <!-- Practical FAQ -->
-    <section id="faq-section" class="card faq-section">
+    <section id="faq-section" class="content-section faq-section">
       <h2 class="section-heading">よくある質問（手数料・利益計算について）</h2>
       <div class="faq-list">
         <div class="faq-item">
@@ -288,7 +296,7 @@
     </section>
 
     <!-- Packaging & Measuring Essentials (Affiliate / PR) -->
-    <section id="pr-section" class="card pr-section">
+    <section id="pr-section" class="content-section pr-section">
       <div class="pr-header">
         <h2 class="section-heading">サイズオーバー防止・発送をラクにする定番アイテム</h2>
         <span class="pr-badge">PR</span>
@@ -380,7 +388,7 @@
   <!-- Footer & Sources -->
   <footer class="site-footer">
     <div class="container footer-inner">
-      <div class="footer-sources">
+      <div id="footer-sources" class="footer-sources">
         <span class="footer-sources-label">公式手数料・料金出典：</span>
         <a href="https://help.jp.mercari.com/guide/articles/65/" target="_blank" rel="noopener noreferrer" class="footer-link">メルカリ公式ガイド（販売手数料）</a>
         <a href="https://faq.fril.jp/hc/ja/articles/39005403463821-%E8%B2%A9%E5%A3%B2%E6%89%8B%E6%95%B0%E6%96%99%E3%81%8C%E5%A4%89%E5%8B%95%E3%81%99%E3%82%8B%E4%BB%95%E7%B5%84%E3%81%BF" target="_blank" rel="noopener noreferrer" class="footer-link">楽天ラクマ公式ガイド（手数料変動）</a>

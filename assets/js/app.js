@@ -999,9 +999,10 @@
         card.appendChild(formula);
 
         const breakdownGrid = createEl('dl', { className: 'breakdown-grid' });
+        const shippingLabel = state.includeBox ? '送料（資材込）' : '送料（資材費除く）';
         const rows = [
           ['販売手数料', formatYen(r.fee)],
-          ['送料（資材込）', `${formatYen(r.shipping)}（${r.shipInfo.boxNote}）`],
+          [shippingLabel, `${formatYen(r.shipping)}（${r.shipInfo.boxNote}）`],
           ['原価・その他資材', formatYen(r.extraCost)],
           ['10%値下げ時', `${formatYen(r.discountedPrice)} → 手取り ${formatYen(r.discountedProfit)}`],
           [
@@ -1072,9 +1073,10 @@
 
         if (r.requiredPrice !== null) {
           const breakdownGrid = createEl('dl', { className: 'breakdown-grid' });
+          const shippingLabel = state.includeBox ? '送料（資材込）' : '送料（資材費除く）';
           const rows = [
             ['販売手数料', formatYen(r.fee)],
-            ['送料（資材込）', `${formatYen(r.shipping)}（${r.shipInfo.boxNote}）`],
+            [shippingLabel, `${formatYen(r.shipping)}（${r.shipInfo.boxNote}）`],
             ['原価・その他資材', formatYen(r.extraCost)],
             ['実際の手取り利益', formatYen(r.actualProfit)]
           ];
