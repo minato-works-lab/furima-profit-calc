@@ -4,6 +4,7 @@
   --bg-subtle: #f8f9fb;
   --bg-hover: #eef1f5;
   --bg-tint: #f4f7fb;
+  --border-hairline: #eef0f4;
   --border-subtle: #dfe3e8;
   --border-strong: #c4cbd4;
   --border-focus: #94a3b8;
@@ -285,7 +286,7 @@ body {
 .workspace-results {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
   min-width: 0;
 }
 
@@ -712,17 +713,15 @@ body {
 
 /* Best Result Summary */
 .best-card {
-  background-color: transparent;
+  background-color: var(--primary-soft);
   border: 0;
-  border-top: 2px solid var(--primary);
-  border-bottom: 1px solid var(--border-strong);
-  border-radius: 0;
-  padding: 16px 0;
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
 }
 
 @media (min-width: 640px) {
   .best-card {
-    padding: 18px 0;
+    padding: 20px 24px;
   }
 }
 
@@ -841,7 +840,7 @@ body {
 
 .best-price-box {
   padding: 12px 0 0;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--primary-border);
   text-align: left;
   flex-shrink: 0;
 }
@@ -849,7 +848,7 @@ body {
 @media (min-width: 640px) {
   .best-price-box {
     border-top: 0;
-    border-left: 1px solid var(--border-subtle);
+    border-left: 1px solid var(--primary-border);
     padding: 0 0 0 20px;
     text-align: right;
     min-width: 196px;
@@ -974,8 +973,8 @@ body {
   gap: 0;
   background-color: transparent;
   border: 0;
-  border-top: 1.5px solid var(--text-main);
-  border-bottom: 1px solid var(--border-strong);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 0;
   border-radius: 0;
 }
 
@@ -983,7 +982,7 @@ body {
   background-color: transparent;
   border: 0;
   border-radius: 0;
-  padding: 16px 0;
+  padding: 18px 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -994,9 +993,9 @@ body {
 }
 
 .compare-card.is-best {
-  background-color: var(--bg-tint);
-  box-shadow: inset 3px 0 0 var(--primary);
-  padding: 16px 12px;
+  background-color: var(--bg-subtle);
+  box-shadow: none;
+  padding: 18px 14px;
 }
 
 .compare-card-header {
@@ -1050,7 +1049,7 @@ body {
   justify-content: space-between;
   gap: 8px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-hairline);
 }
 
 .compare-metric-label {
@@ -1087,9 +1086,8 @@ body {
 
 .compare-formula {
   font-size: 12px;
-  color: var(--text-secondary);
-  padding: 4px 0 6px;
-  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  padding: 2px 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1114,7 +1112,7 @@ body {
   gap: 8px;
   font-size: 12px;
   padding: 6px 0;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-hairline);
 }
 
 .breakdown-row dt {
@@ -1185,8 +1183,8 @@ body {
 
 /* Calculation Basis & Rounding Disclosure */
 .calc-basis {
-  border-top: 1px solid var(--border-strong);
-  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 14px;
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.6;
@@ -1217,9 +1215,9 @@ body {
 
 /* Content Sections (FAQ & PR) */
 .content-section {
-  border-top: 2px solid var(--text-main);
-  padding-top: 20px;
-  margin-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 24px;
+  margin-top: 24px;
 }
 
 /* FAQ */
