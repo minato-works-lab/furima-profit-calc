@@ -901,14 +901,14 @@
       const pInfo = DATA.PLATFORMS[pid];
       const header = createEl('div', { className: 'compare-card-header' });
       const titleGroup = createEl('div', { className: 'compare-title-group' });
-      titleGroup.appendChild(
-        createEl('span', { className: `badge ${pInfo.badgeClass}`, text: pInfo.name })
-      );
       if (isBest) {
         titleGroup.appendChild(
           createEl('span', { className: 'badge badge-best-sm', text: 'おすすめ' })
         );
       }
+      titleGroup.appendChild(
+        createEl('span', { className: `badge ${pInfo.badgeClass}`, text: pInfo.name })
+      );
       if (extraBadgeText) {
         titleGroup.appendChild(
           createEl('span', { className: 'badge badge-diff-sm', text: extraBadgeText })

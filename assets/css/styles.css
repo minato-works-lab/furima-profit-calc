@@ -24,6 +24,9 @@
   --amber-text: #8a4b08;
   --amber-bg: #fffcf5;
   --amber-border: #ebd29b;
+  --amber-badge-bg: #fef0be;
+  --amber-badge-border: #e2be62;
+  --amber-badge-text: #78350f;
   --rose-text: #9f1239;
   --rose-bg: #fff5f6;
   --rose-bg-hover: #ffe4e8;
@@ -763,14 +766,11 @@ body {
   line-height: 1.4;
 }
 
-.badge-best {
-  background-color: var(--primary);
-  color: var(--bg-surface);
-}
-
+.badge-best,
 .badge-best-sm {
-  background-color: var(--primary);
-  color: var(--bg-surface);
+  background-color: var(--amber-badge-bg);
+  color: var(--amber-badge-text);
+  border: 1px solid var(--amber-badge-border);
 }
 
 .badge-diff-gain {
