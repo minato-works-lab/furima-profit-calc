@@ -720,12 +720,12 @@ body {
   background-color: var(--primary-soft);
   border: 0;
   border-radius: var(--radius-md);
-  padding: 18px 20px;
+  padding: 16px;
 }
 
 @media (min-width: 640px) {
   .best-card {
-    padding: 20px 24px;
+    padding: 20px;
   }
 }
 
@@ -983,10 +983,16 @@ body {
   background-color: transparent;
   border: 0;
   border-radius: 0;
-  padding: 18px 0;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .compare-card {
+    padding: 18px 20px;
+  }
 }
 
 .compare-card + .compare-card {
@@ -996,7 +1002,6 @@ body {
 .compare-card.is-best {
   background-color: var(--bg-tint);
   box-shadow: none;
-  padding: 18px 14px;
 }
 
 .compare-card.is-best .compare-main-metric,
