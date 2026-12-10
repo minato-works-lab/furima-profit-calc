@@ -3,7 +3,8 @@
   --bg-surface: #ffffff;
   --bg-subtle: #f8f9fb;
   --bg-hover: #eef1f5;
-  --bg-tint: #f4f7fb;
+  --bg-tint: #f2f6fc;
+  --primary-hairline: #e2eaf4;
   --border-hairline: #eef0f4;
   --border-subtle: #dfe3e8;
   --border-strong: #c4cbd4;
@@ -993,9 +994,14 @@ body {
 }
 
 .compare-card.is-best {
-  background-color: var(--bg-subtle);
+  background-color: var(--bg-tint);
   box-shadow: none;
   padding: 18px 14px;
+}
+
+.compare-card.is-best .compare-main-metric,
+.compare-card.is-best .breakdown-row {
+  border-bottom-color: var(--primary-hairline);
 }
 
 .compare-card-header {
