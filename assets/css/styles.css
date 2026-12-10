@@ -56,7 +56,7 @@ body {
   display: flex;
   flex-direction: column;
   font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
-  background-color: var(--bg-page);
+  background-color: var(--bg-surface);
   color: var(--text-main);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -305,18 +305,22 @@ body {
   .input-card {
     position: sticky;
     top: 76px;
+    border-bottom: 0;
+    border-right: 1px solid var(--border-subtle);
+    padding: 0 24px 0 0;
   }
 }
 
 .card {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
 }
 
-/* Input Card */
+/* Input Panel */
 .input-card {
-  padding: 16px;
+  padding: 0 0 20px;
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -324,7 +328,6 @@ body {
 
 @media (min-width: 640px) {
   .input-card {
-    padding: 20px;
     gap: 18px;
   }
 }
@@ -649,11 +652,11 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 40px;
-  padding: 6px 10px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background-color: var(--bg-surface);
+  min-height: 36px;
+  padding: 4px 0;
+  border-radius: 0;
+  border: 0;
+  background-color: transparent;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
@@ -662,7 +665,7 @@ body {
 }
 
 .toggle-pill:hover {
-  background-color: var(--bg-subtle);
+  color: var(--text-main);
 }
 
 .toggle-input {
@@ -707,18 +710,19 @@ body {
   outline-offset: 2px;
 }
 
-/* Best Result Card */
+/* Best Result Summary */
 .best-card {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+  background-color: transparent;
+  border: 0;
   border-top: 2px solid var(--primary);
-  border-radius: var(--radius-md);
-  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
+  padding: 16px 0;
 }
 
 @media (min-width: 640px) {
   .best-card {
-    padding: 20px 24px;
+    padding: 18px 0;
   }
 }
 
@@ -968,17 +972,18 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  background-color: transparent;
+  border: 0;
+  border-top: 1.5px solid var(--text-main);
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
 }
 
 .compare-card {
   background-color: transparent;
   border: 0;
   border-radius: 0;
-  padding: 16px 20px;
+  padding: 16px 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -991,6 +996,7 @@ body {
 .compare-card.is-best {
   background-color: var(--bg-tint);
   box-shadow: inset 3px 0 0 var(--primary);
+  padding: 16px 12px;
 }
 
 .compare-card-header {
@@ -1224,10 +1230,11 @@ body {
 
 .faq-list {
   margin-top: 12px;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  background-color: transparent;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
 }
 
 .faq-item + .faq-item {
@@ -1237,9 +1244,9 @@ body {
 .faq-trigger {
   width: 100%;
   min-height: 46px;
-  padding: 12px 14px;
+  padding: 12px 0;
   border: 0;
-  background-color: var(--bg-surface);
+  background-color: transparent;
   color: var(--text-main);
   font-size: 13px;
   font-weight: 700;
@@ -1252,7 +1259,7 @@ body {
 }
 
 .faq-trigger:hover {
-  background-color: var(--bg-subtle);
+  color: var(--primary);
 }
 
 .accordion-icon {
@@ -1263,11 +1270,11 @@ body {
 }
 
 .faq-panel {
-  padding: 10px 14px 14px;
+  padding: 0 0 14px;
   font-size: 13px;
   color: var(--text-secondary);
-  background-color: var(--bg-subtle);
-  border-top: 1px solid var(--border-subtle);
+  background-color: transparent;
+  border-top: 0;
 }
 
 /* PR Section */
@@ -1319,10 +1326,11 @@ body {
 }
 
 .pr-card {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 14px;
+  background-color: transparent;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+  padding: 14px 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1409,7 +1417,7 @@ body {
 
 /* Footer */
 .site-footer {
-  background-color: var(--bg-surface);
+  background-color: var(--bg-page);
   border-top: 1px solid var(--border-subtle);
   padding: 24px 0 32px;
   font-size: 12px;
