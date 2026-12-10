@@ -422,6 +422,7 @@
     const elComparisonList = document.getElementById('comparison-list');
     const elSortOrderBtn = document.getElementById('sort-order-btn');
     const elCopyBtn = document.getElementById('copy-result-btn');
+    const elAdvancedSummaryMeta = document.getElementById('advanced-summary-meta');
     const elMobileStickyBar = document.getElementById('mobile-sticky-bar');
     const elToast = document.getElementById('toast');
 
@@ -644,6 +645,12 @@
 
       const preset = PRESET_MAP[state.shippingId] || DATA.SHIPPING_PRESETS[0];
 
+      if (elAdvancedSummaryMeta) {
+        const shortLabel = preset.label.replace(/（[^）]*）/, '');
+        const costTag = validCost + validExtra > 0 ? '・原価等あり' : '';
+        elAdvancedSummaryMeta.textContent = `${shortLabel}・ラクマ${state.rakumaRate}%・${state.includeBox ? '資材込' : '資材除く'}${costTag}`;
+      }
+
       if (state.mode === 'forward') {
         const results = DATA.PLATFORM_ORDER.map((pid) => {
           const shipInfo = getShippingInfo(preset, pid, state.includeBox, validCustomShip);
@@ -761,47 +768,47 @@
     function renderForwardBest(best, diffVsMercari, preset) {
       clearChildren(elBestContainer);
       const pInfo = DATA.PLATFORMS[best.platform];
-      const card = createEl('div', { className: 'best-card' });
-      const top = createEl('div', { className: 'best-top' });
-      const body = createEl('div', { className: 'best-body' });
+      const strip = createEl('div', { className: 'best-strip' });
 
-      const badgeRow = createEl('div', { className: 'badge-row' });
-      badgeRow.appendChild(createEl('span', { className: 'badge badge-best', text: '最高手取り' }));
-      badgeRow.appendChild(
-        createEl('span', { className: `badge ${pInfo.badgeClass}`, text: pInfo.name })
+      const main = createEl('div', { className: 'best-strip-main' });
+      const headlineWrap = createEl('div', { className: 'best-strip-headline-wrap' });
+      const headline = createEl('div', { className: 'best-strip-headline' });
+      headline.appendChild(
+        createEl('span', { className: 'best-strip-title', text: `${pInfo.name}が最高手取り` })
       );
       if (best.platform !== 'mercari' && diffVsMercari > 0) {
-        badgeRow.appendChild(
+        headline.appendChild(
           createEl('span', {
-            className: 'badge badge-diff-gain',
-            text: `メルカリより ${formatYen(diffVsMercari)} お得`
+            className: 'best-strip-diff',
+            text: `（メルカリより +${formatYen(diffVsMercari)} お得）`
           })
         );
-      } else if (best.platform === 'mercari') {
-        badgeRow.appendChild(
-          createEl('span', { className: 'badge badge-diff-neutral', text: '同率または最安条件' })
-        );
       }
-
-      body.appendChild(badgeRow);
-      body.appendChild(
-        createEl('h2', {
-          className: 'best-name',
-          text: `${pInfo.name}で出品すると手取り最大`
-        })
-      );
-      body.appendChild(
+      headlineWrap.appendChild(headline);
+      headlineWrap.appendChild(
         createEl('p', {
-          className: 'best-note',
+          className: 'best-strip-sub',
           text: `発送方法：${preset.label}（送料${state.includeBox ? '・資材費込' : ''} ${formatYen(best.shipping)}）`
         })
       );
-      body.appendChild(
-        createEl('p', {
-          className: 'best-place',
-          text: `10%値下げ時（${formatYen(best.discountedPrice)}）の手取り：${formatYen(best.discountedProfit)} ／ 損益分岐点：${best.breakEvenPrice !== null ? formatYen(best.breakEvenPrice) : '上限超過'}`
+
+      const amountBox = createEl('div', { className: 'best-strip-amount-box' });
+      amountBox.appendChild(
+        createEl('span', {
+          className: `best-strip-amount ${best.profit < 0 ? 'is-deficit' : ''}`,
+          text: formatYen(best.profit)
         })
       );
+      amountBox.appendChild(
+        createEl('span', {
+          className: 'best-strip-margin',
+          text: `利益率 ${best.margin.toFixed(1)}%`
+        })
+      );
+
+      main.appendChild(headlineWrap);
+      main.appendChild(amountBox);
+      strip.appendChild(main);
 
       if (best.profit < 0 && best.breakEvenPrice !== null) {
         const recBtn = createEl('button', {
@@ -810,91 +817,57 @@
           attrs: { type: 'button' }
         });
         recBtn.addEventListener('click', () => applyBreakEvenPrice(best.breakEvenPrice));
-        body.appendChild(recBtn);
+        strip.appendChild(recBtn);
       }
 
-      const priceBox = createEl('div', { className: 'best-price-box' });
-      priceBox.appendChild(
-        createEl('div', { className: 'best-price-label', text: `純利益（利益率 ${best.margin.toFixed(1)}%）` })
-      );
-      priceBox.appendChild(
-        createEl('div', {
-          className: `best-price ${best.profit < 0 ? 'is-deficit' : ''}`,
-          text: formatYen(best.profit)
-        })
-      );
-      priceBox.appendChild(
-        createEl('div', {
-          className: 'best-breakdown',
-          text: `手数料 ${formatYen(best.fee)} / 送料 ${formatYen(best.shipping)}`
-        })
-      );
-
-      top.appendChild(body);
-      top.appendChild(priceBox);
-      card.appendChild(top);
-      elBestContainer.appendChild(card);
+      elBestContainer.appendChild(strip);
     }
 
     function renderReverseBest(best, diffVsMercari, targetProfit, preset) {
       clearChildren(elBestContainer);
       const pInfo = DATA.PLATFORMS[best.platform];
-      const card = createEl('div', { className: 'best-card' });
-      const top = createEl('div', { className: 'best-top' });
-      const body = createEl('div', { className: 'best-body' });
+      const strip = createEl('div', { className: 'best-strip' });
 
-      const badgeRow = createEl('div', { className: 'badge-row' });
-      badgeRow.appendChild(createEl('span', { className: 'badge badge-best', text: '最安で目標達成' }));
-      badgeRow.appendChild(
-        createEl('span', { className: `badge ${pInfo.badgeClass}`, text: pInfo.name })
-      );
-      if (best.platform !== 'mercari' && diffVsMercari > 0) {
-        badgeRow.appendChild(
-          createEl('span', {
-            className: 'badge badge-diff-gain',
-            text: `メルカリより ${formatYen(diffVsMercari)} 安く出品可`
-          })
-        );
-      }
-
-      body.appendChild(badgeRow);
-      body.appendChild(
-        createEl('h2', {
-          className: 'best-name',
+      const main = createEl('div', { className: 'best-strip-main' });
+      const headlineWrap = createEl('div', { className: 'best-strip-headline-wrap' });
+      const headline = createEl('div', { className: 'best-strip-headline' });
+      headline.appendChild(
+        createEl('span', {
+          className: 'best-strip-title',
           text: `${pInfo.name}なら ${formatYen(best.requiredPrice)} で目標達成`
         })
       );
-      body.appendChild(
+      if (best.platform !== 'mercari' && diffVsMercari > 0) {
+        headline.appendChild(
+          createEl('span', {
+            className: 'best-strip-diff',
+            text: `（メルカリより -${formatYen(diffVsMercari)}）`
+          })
+        );
+      }
+      headlineWrap.appendChild(headline);
+      headlineWrap.appendChild(
         createEl('p', {
-          className: 'best-note',
-          text: `目標手取り ${formatYen(targetProfit)} に対し、実際の純利益は ${formatYen(best.actualProfit)}（利益率 ${best.margin.toFixed(1)}%）`
-        })
-      );
-      body.appendChild(
-        createEl('p', {
-          className: 'best-place',
-          text: `発送方法：${preset.label}（送料 ${formatYen(best.shipping)}）`
+          className: 'best-strip-sub',
+          text: `目標 ${formatYen(targetProfit)} → 実手取り ${formatYen(best.actualProfit)} ／ ${preset.label}（送料${state.includeBox ? '・資材費込' : ''} ${formatYen(best.shipping)}）`
         })
       );
 
-      const priceBox = createEl('div', { className: 'best-price-box' });
-      priceBox.appendChild(
-        createEl('div', { className: 'best-price-label', text: '必要出品価格' })
+      const amountBox = createEl('div', { className: 'best-strip-amount-box' });
+      amountBox.appendChild(
+        createEl('span', { className: 'best-strip-amount', text: formatYen(best.requiredPrice) })
       );
-      priceBox.appendChild(
-        createEl('div', { className: 'best-price', text: formatYen(best.requiredPrice) })
-      );
-      priceBox.appendChild(
-        createEl('div', {
-          className: 'best-breakdown',
-          text: `手数料 ${formatYen(best.fee)} / 送料 ${formatYen(best.shipping)}`
+      amountBox.appendChild(
+        createEl('span', {
+          className: 'best-strip-margin',
+          text: `利益率 ${best.margin.toFixed(1)}%`
         })
       );
 
-      top.appendChild(body);
-      top.appendChild(priceBox);
-      card.appendChild(top);
-      elBestContainer.appendChild(card);
+      main.appendChild(headlineWrap);
+      main.appendChild(amountBox);
+      strip.appendChild(main);
+      elBestContainer.appendChild(strip);
     }
 
     function appendPlatformCardHeader(card, pid, isBest, extraBadgeText) {
@@ -903,15 +876,15 @@
       const titleGroup = createEl('div', { className: 'compare-title-group' });
       if (isBest) {
         titleGroup.appendChild(
-          createEl('span', { className: 'badge badge-best-sm', text: 'おすすめ' })
+          createEl('span', { className: 'badge badge-best-sm', text: '最高手取り' })
         );
       }
       titleGroup.appendChild(
-        createEl('span', { className: `badge ${pInfo.badgeClass}`, text: pInfo.name })
+        createEl('span', { className: `platform-name-tag ${pInfo.badgeClass}`, text: pInfo.name })
       );
       if (extraBadgeText) {
         titleGroup.appendChild(
-          createEl('span', { className: 'badge badge-diff-sm', text: extraBadgeText })
+          createEl('span', { className: 'compare-diff-inline', text: extraBadgeText })
         );
       }
 
@@ -992,11 +965,21 @@
         mainRow.appendChild(valueWrap);
         card.appendChild(mainRow);
 
-        const formula = createEl('div', {
-          className: 'compare-formula',
-          text: `計算式：${formatYen(r.price)} − 手数料${formatYen(r.fee)} − 送料${formatYen(r.shipping)} − 原価等${formatYen(r.extraCost)}`
-        });
-        card.appendChild(formula);
+        const details = createEl('details', { className: 'breakdown-details' });
+        details.appendChild(
+          createEl('summary', {
+            className: 'breakdown-summary',
+            text: `内訳・計算式を見る（手数料 ${formatYen(r.fee)} / 送料 ${formatYen(r.shipping)}）`
+          })
+        );
+
+        const breakdownBody = createEl('div', { className: 'breakdown-body' });
+        breakdownBody.appendChild(
+          createEl('div', {
+            className: 'compare-formula',
+            text: `計算式：${formatYen(r.price)} − 手数料${formatYen(r.fee)} − 送料${formatYen(r.shipping)} − 原価等${formatYen(r.extraCost)}`
+          })
+        );
 
         const breakdownGrid = createEl('dl', { className: 'breakdown-grid' });
         const shippingLabel = state.includeBox ? '送料（資材込）' : '送料（資材費除く）';
@@ -1016,7 +999,9 @@
           item.appendChild(createEl('dd', { text: val }));
           breakdownGrid.appendChild(item);
         }
-        card.appendChild(breakdownGrid);
+        breakdownBody.appendChild(breakdownGrid);
+        details.appendChild(breakdownBody);
+        card.appendChild(details);
 
         if (r.profit < 0 && r.breakEvenPrice !== null) {
           const recBtn = createEl('button', {
@@ -1072,6 +1057,15 @@
         card.appendChild(mainRow);
 
         if (r.requiredPrice !== null) {
+          const details = createEl('details', { className: 'breakdown-details' });
+          details.appendChild(
+            createEl('summary', {
+              className: 'breakdown-summary',
+              text: `内訳を見る（手数料 ${formatYen(r.fee)} / 送料 ${formatYen(r.shipping)}）`
+            })
+          );
+
+          const breakdownBody = createEl('div', { className: 'breakdown-body' });
           const breakdownGrid = createEl('dl', { className: 'breakdown-grid' });
           const shippingLabel = state.includeBox ? '送料（資材込）' : '送料（資材費除く）';
           const rows = [
@@ -1086,7 +1080,9 @@
             item.appendChild(createEl('dd', { text: val }));
             breakdownGrid.appendChild(item);
           }
-          card.appendChild(breakdownGrid);
+          breakdownBody.appendChild(breakdownGrid);
+          details.appendChild(breakdownBody);
+          card.appendChild(details);
 
           if (r.suggestedPrices.length > 0) {
             const suggestBox = createEl('div', { className: 'suggest-box' });
