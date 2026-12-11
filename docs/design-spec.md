@@ -96,7 +96,7 @@ furima-profit-calc/
 
 - **XSS / CSP 対策：** `innerHTML`・`eval`・`new Function` 不使用（`createElement`＋`textContent` のみ）、CSP メタタグ（`frame-src` は `https://www.googletagmanager.com` のみ許可）による実行元制限、厳格な整数・ホワイトリスト検証。
 - **プライバシー：** `localStorage`（`furima_profit_prefs_v1`）は初期 OFF のオプトイン方式。OFF 時は即座に `removeItem` で削除し、PII は保存しない。
-- **SEO・計測：** GSC 認証タグ、GTM/GA4（`GTM-TTFPQK7Z`、`<noscript>` 併用）、JSON-LD（`WebApplication` + `FAQPage`）、OGP、`sitemap.xml`、`robots.txt`。フッターに公式 X（`@minato_work_lab`）導線を掲載。
+- **SEO・計測：** GSC 認証タグ、GTM/GA4（`GTM-KCWZ9M5N`、`<noscript>` 併用）、JSON-LD（`WebApplication` + `FAQPage`）、OGP、`sitemap.xml`、`robots.txt`。フッターに公式 X（`@minato_work_lab`）導線を掲載。
 - **テスト実行：**
   ```bash
   node --test tests/*.test.js
