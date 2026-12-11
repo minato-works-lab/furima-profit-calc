@@ -70,18 +70,18 @@ test('index.html: GSC, GA4/GTM, CSP, JSON-LD, PR10 links, sources, and sister li
     html.includes('<meta name="google-site-verification" content="q5-9e9ZIeL9qII5chOtDqOf5WzGTGsuzAVTVW-B_Khg" />'),
     'GSC verification tag must exist'
   );
-  assert.ok(html.includes('https://www.googletagmanager.com/gtm.js?id=GTM-TTFPQK7Z'), 'GTM tag must exist');
+  assert.ok(html.includes('https://www.googletagmanager.com/gtm.js?id=GTM-KCWZ9M5N'), 'GTM tag must exist');
   assert.ok(html.includes('http-equiv="Content-Security-Policy"'), 'CSP meta tag must exist');
   assert.ok(html.includes('frame-src https://www.googletagmanager.com;'), 'CSP must allow minimal GTM frame-src');
   assert.ok(html.includes('name="referrer" content="strict-origin-when-cross-origin"'));
   assert.ok(
-    html.includes('<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-TTFPQK7Z" height="0" width="0" class="gtm-noscript" title="Google Tag Manager"></iframe></noscript>'),
+    html.includes('<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KCWZ9M5N" height="0" width="0" class="gtm-noscript" title="Google Tag Manager"></iframe></noscript>'),
     'GTM noscript iframe must use class="gtm-noscript" without inline style'
   );
 
   const scriptSrcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(scriptSrcs, [
-    'https://www.googletagmanager.com/gtm.js?id=GTM-TTFPQK7Z',
+    'https://www.googletagmanager.com/gtm.js?id=GTM-KCWZ9M5N',
     './data/fee-rules.js',
     './assets/js/app.js'
   ]);
