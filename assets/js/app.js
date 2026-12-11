@@ -579,9 +579,20 @@
       showToast(`損益分岐点（${formatYen(price)}）を販売価格にセットしました`);
     }
 
+    function getShortPlatformName(pid) {
+      return (
+        {
+          mercari: 'メルカリ',
+          rakuma: 'ラクマ',
+          yahoo: 'Yahoo!'
+        }[pid] || DATA.PLATFORMS[pid].name
+      );
+    }
+
     function applyStickyBarVisibility(visible) {
       if (!elMobileStickyBar) return;
       elMobileStickyBar.classList.toggle('is-hidden', !visible);
+      elMobileStickyBar.classList.toggle('is-advanced-open', isAdvancedOpen);
       elMobileStickyBar.setAttribute('aria-hidden', String(!visible));
       const btn = elMobileStickyBar.querySelector
         ? elMobileStickyBar.querySelector('.sticky-bar-btn')
@@ -623,6 +634,15 @@
 
       textCol.appendChild(titleLine);
       textCol.appendChild(valueLine);
+
+      if (info.runnerUp) {
+        textCol.appendChild(
+          createEl('div', {
+            className: 'sticky-bar-runnerup',
+            text: `2位：${info.runnerUp.platformName} ${info.runnerUp.valueText}`
+          })
+        );
+      }
 
       const jumpBtn = createEl('button', {
         className: 'sticky-bar-btn',
@@ -759,8 +779,8 @@
         if (best.profit < 0) {
           renderStatusSlot({
             role: 'status',
-            title: '現在の条件では3社とも赤字です',
-            desc: `最少損失は ${pInfo.name}（${formatYen(best.profit)}）です。${best.breakEvenPrice !== null ? `損益分岐点（${formatYen(best.breakEvenPrice)}）以上での出品をご検討ください。` : ''}`,
+            title: '3社とも赤字です',
+            desc: `最少損失は ${pInfo.name}（${formatYen(best.profit)}）。${best.breakEvenPrice !== null ? `${formatYen(best.breakEvenPrice)}以上で出品すると黒字になります。` : ''}`,
             breakEvenPrice: best.breakEvenPrice
           });
         } else {
@@ -774,7 +794,13 @@
           platformName: pInfo.name,
           metricLabel: best.profit < 0 ? '赤字（最少損失）' : '最高手取り',
           valueText: formatYen(best.profit),
-          isDeficit: best.profit < 0
+          isDeficit: best.profit < 0,
+          runnerUp: sorted[1]
+            ? {
+                platformName: getShortPlatformName(sorted[1].platform),
+                valueText: formatYen(sorted[1].profit)
+              }
+            : null
         });
 
         lastCopyText = [
@@ -832,7 +858,14 @@
           platformName: pInfo.name,
           metricLabel: '最安必要売価',
           valueText: formatYen(best.requiredPrice),
-          isDeficit: false
+          isDeficit: false,
+          runnerUp:
+            sortedAll[1] && sortedAll[1].requiredPrice !== null
+              ? {
+                  platformName: getShortPlatformName(sortedAll[1].platform),
+                  valueText: formatYen(sortedAll[1].requiredPrice)
+                }
+              : null
         });
 
         lastCopyText = [
@@ -851,7 +884,7 @@
       if (elCopyBtn) elCopyBtn.disabled = false;
     }
 
-    function appendPlatformCardHeader(card, pid, badgeText, extraDiffText) {
+    function appendPlatformCardHeader(card, pid, badgeText, extraDiffText, isDeficitDiff = false) {
       const pInfo = DATA.PLATFORMS[pid];
       const header = createEl('div', { className: 'compare-card-header' });
       const titleGroup = createEl('div', { className: 'compare-title-group' });
@@ -865,7 +898,10 @@
       );
       if (extraDiffText) {
         titleGroup.appendChild(
-          createEl('span', { className: 'compare-diff-inline', text: extraDiffText })
+          createEl('span', {
+            className: `compare-diff-inline${isDeficitDiff ? ' is-deficit-diff' : ''}`,
+            text: extraDiffText
+          })
         );
       }
 
@@ -912,9 +948,8 @@
         feeMeta.appendChild(tipBtn);
       }
 
-      header.appendChild(feeMeta);
       card.appendChild(header);
-      return noteEl;
+      return { feeMeta, noteEl };
     }
 
     function createMarginDisplay(marginValue) {
@@ -932,14 +967,23 @@
       for (const r of results) {
         const isBest = r.platform === bestPlatform;
         const diff = r.profit - mercariProfit;
-        const diffText =
-          r.platform !== 'mercari' && diff > 0 ? `メルカリ比 +${formatYen(diff)}` : null;
+        const isDeficitCard = r.profit < 0;
+        let diffText = null;
+        if (r.platform !== 'mercari' && diff > 0) {
+          diffText = isDeficitCard ? `損失 ${formatYen(diff)}少` : `メルカリ比 +${formatYen(diff)}`;
+        }
         const badgeText = isBest ? (r.profit >= 0 ? '最高手取り' : '最少損失') : null;
 
         const card = createEl('article', {
           className: `compare-card ${isBest ? 'is-best' : ''}`
         });
-        const noteEl = appendPlatformCardHeader(card, r.platform, badgeText, diffText);
+        const { feeMeta, noteEl } = appendPlatformCardHeader(
+          card,
+          r.platform,
+          badgeText,
+          diffText,
+          isDeficitCard
+        );
 
         const mainRow = createEl('div', { className: 'compare-main-metric' });
         mainRow.appendChild(
@@ -955,6 +999,7 @@
         valueWrap.appendChild(createMarginDisplay(r.margin));
         mainRow.appendChild(valueWrap);
         card.appendChild(mainRow);
+        card.appendChild(feeMeta);
 
         if (noteEl) {
           card.appendChild(noteEl);
@@ -1035,7 +1080,7 @@
         const card = createEl('article', {
           className: `compare-card ${isBest ? 'is-best' : ''}`
         });
-        const noteEl = appendPlatformCardHeader(card, r.platform, badgeText, diffText);
+        const { feeMeta, noteEl } = appendPlatformCardHeader(card, r.platform, badgeText, diffText);
 
         const mainRow = createEl('div', { className: 'compare-main-metric' });
         mainRow.appendChild(
@@ -1053,6 +1098,7 @@
         }
         mainRow.appendChild(valueWrap);
         card.appendChild(mainRow);
+        card.appendChild(feeMeta);
 
         if (noteEl) {
           card.appendChild(noteEl);

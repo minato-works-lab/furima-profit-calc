@@ -401,6 +401,7 @@ test('UI integration: status slot, mode switch, Rakuma tiers, sticky bar, copy, 
   assert.ok(list.children[0].textContent.includes('メルカリ比 +151円'));
   assert.ok(stickyBar.textContent.includes('Yahoo!フリマ'));
   assert.ok(stickyBar.textContent.includes('2,641円'));
+  assert.ok(stickyBar.textContent.includes('2位：ラクマ 2,500円'));
   assert.ok(stickyBar.textContent.includes('3社を比較 ↓'));
   assert.equal(orderNote.textContent, '手取りが多い順');
 
@@ -532,8 +533,10 @@ test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, su
   assert.equal(yahooCollapse.classList.contains('is-open'), false);
   assert.equal(yahooCollapse.getAttribute('aria-hidden'), 'true');
   const mainMetricIdx = yahooCard.children.findIndex((c) => c.classList.contains('compare-main-metric'));
+  const feeMetaEl = list.querySelectorAll('.compare-fee-rule')[0];
+  const feeMetaIdx = yahooCard.children.indexOf(feeMetaEl);
   const noteIdx = yahooCard.children.indexOf(yahooCollapse);
-  assert.ok(mainMetricIdx >= 0 && noteIdx > mainMetricIdx, 'Yahoo note must render below main metric');
+  assert.ok(mainMetricIdx >= 0 && feeMetaIdx > mainMetricIdx && noteIdx > feeMetaIdx, 'Yahoo fee meta and note must render below main metric');
   yahooTipBtn.dispatchEvent({ type: 'click' });
   assert.equal(yahooTipBtn.getAttribute('aria-expanded'), 'true');
   assert.equal(yahooCollapse.classList.contains('is-open'), true);
@@ -545,19 +548,22 @@ test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, su
   assert.equal(hypoRows.length, 1);
   assert.ok(hypoRows[0].textContent.includes('10%値下げ時'));
 
-  // 4b. Opening advanced options forces sticky bar visible even while comparison is visible
+  // 4b. Opening advanced options forces sticky bar visible & toggles is-advanced-open runner-up class
   const advOptions = sb.document.getElementById('advanced-options');
   const closeAdvBtn = sb.document.getElementById('close-advanced-btn');
   const stickyBar = sb.document.getElementById('mobile-sticky-bar');
   sb.triggerIntersection(true);
   assert.equal(stickyBar.classList.contains('is-hidden'), true);
+  assert.equal(stickyBar.classList.contains('is-advanced-open'), false);
   advOptions.open = true;
   advOptions.dispatchEvent({ type: 'toggle' });
   assert.equal(stickyBar.classList.contains('is-hidden'), false);
+  assert.equal(stickyBar.classList.contains('is-advanced-open'), true);
   assert.equal(stickyBar.getAttribute('aria-hidden'), 'false');
   closeAdvBtn.dispatchEvent({ type: 'click' });
   assert.equal(advOptions.open, false);
   assert.equal(stickyBar.classList.contains('is-hidden'), true);
+  assert.equal(stickyBar.classList.contains('is-advanced-open'), false);
 
   // 5. Results remain sorted best-first with dynamic order note
   amtInput.value = '3,000';
@@ -576,14 +582,21 @@ test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, su
   suggestBtn.dispatchEvent({ type: 'click' });
   assert.ok(sb.document.getElementById('amount-label').textContent.includes('販売予定価格'));
 
-  // 7. Deficit shows status slot + switches sticky bar to deficit state, recovery restores healthy state
+  // 7. Deficit shows shortened status slot, neutral deficit diff, switches sticky bar to deficit state, recovery restores healthy state
   const best = sb.document.getElementById('best-result-container');
+  amtInput.value = '3,000';
+  amtInput.dispatchEvent({ type: 'input' });
   costInput.value = '5000';
   costInput.dispatchEvent({ type: 'input' });
   assert.equal(best.classList.contains('is-empty'), false);
-  assert.ok(best.textContent.includes('赤字'));
+  assert.ok(best.textContent.includes('3社とも赤字です'));
+  assert.ok(best.textContent.includes('5,483円以上で出品すると黒字になります'));
+  const deficitDiff = list.children[0].querySelector('.compare-diff-inline');
+  assert.ok(deficitDiff && deficitDiff.classList.contains('is-deficit-diff'));
+  assert.equal(deficitDiff.textContent, '損失 151円少');
   assert.equal(stickyBar.classList.contains('is-deficit'), true);
   assert.ok(stickyBar.textContent.includes('赤字（最少損失）'));
+  assert.ok(stickyBar.textContent.includes('2位：ラクマ -2,500円'));
   assert.equal(stickyBar.textContent.includes('最高手取り'), false);
 
   const recoveryBtn = best.querySelectorAll('.recovery-btn')[0];

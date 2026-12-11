@@ -34,11 +34,11 @@
 
   const RAKUMA_TIERS = Object.freeze([
     Object.freeze({ rate: 10, label: '10%', shortCondition: '初期', condition: '初期（基準未満）' }),
-    Object.freeze({ rate: 9, label: '9%', shortCondition: '4回/5千円〜', condition: '4回以上かつ5,000円以上' }),
-    Object.freeze({ rate: 8, label: '8%', shortCondition: '6回/1万円〜', condition: '6回以上かつ10,000円以上' }),
-    Object.freeze({ rate: 7, label: '7%', shortCondition: '8回/3万円〜', condition: '8回以上かつ30,000円以上' }),
-    Object.freeze({ rate: 6, label: '6%', shortCondition: '10回/5万円〜', condition: '10回以上かつ50,000円以上' }),
-    Object.freeze({ rate: 4.5, label: '4.5%', shortCondition: '10回/10万円〜', condition: '10回以上かつ100,000円以上' })
+    Object.freeze({ rate: 9, label: '9%', shortCondition: '4回・5千円〜', condition: '4回以上かつ5,000円以上' }),
+    Object.freeze({ rate: 8, label: '8%', shortCondition: '6回・1万円〜', condition: '6回以上かつ10,000円以上' }),
+    Object.freeze({ rate: 7, label: '7%', shortCondition: '8回・3万円〜', condition: '8回以上かつ30,000円以上' }),
+    Object.freeze({ rate: 6, label: '6%', shortCondition: '10回・5万円〜', condition: '10回以上かつ50,000円以上' }),
+    Object.freeze({ rate: 4.5, label: '4.5%', shortCondition: '10回・10万円〜', condition: '10回以上かつ100,000円以上' })
   ]);
 
   // Synchronized with project/furima-shipping-calc/data/shipping-rates.js (verified 2026-12-03)
