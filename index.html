@@ -8,7 +8,7 @@
     gtag('js', new Date());
   </script>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="google-site-verification" content="q5-9e9ZIeL9qII5chOtDqOf5WzGTGsuzAVTVW-B_Khg" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self'; img-src 'self' data: https://hbb.afl.rakuten.co.jp https://thumbnail.image.rakuten.co.jp https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; frame-src https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
@@ -125,7 +125,7 @@
       <section class="input-card" aria-label="利益・売価の計算条件入力">
         <!-- Mode Tabs -->
         <fieldset class="field-group">
-          <legend class="group-label">計算モードを選択</legend>
+          <legend class="group-label sr-only">計算モードを選択</legend>
           <div id="mode-tabs" class="mode-tabs">
             <button type="button" data-mode="forward" class="mode-btn tab-active" aria-pressed="true">販売価格 → 手取り</button>
             <button type="button" data-mode="reverse" class="mode-btn" aria-pressed="false">目標手取り → 売価逆算</button>
@@ -139,12 +139,12 @@
             <button id="reset-btn" type="button" class="reset-btn">リセット</button>
           </div>
           <div class="amount-row">
-            <button id="step-minus-btn" type="button" class="step-btn" aria-label="金額を100円下げる">-100円</button>
+            <button id="step-minus-btn" type="button" class="step-btn" aria-label="金額を100円下げる">-100</button>
             <div class="amount-box">
-              <input id="input-amount" type="number" inputmode="numeric" min="300" max="9999999" step="10" value="3000" class="num-input" aria-invalid="false" />
+              <input id="input-amount" type="text" inputmode="numeric" pattern="[0-9]*" value="3,000" class="num-input" aria-label="販売予定価格（円）" aria-invalid="false" />
               <span class="unit-suffix">円</span>
             </div>
-            <button id="step-plus-btn" type="button" class="step-btn" aria-label="金額を100円上げる">+100円</button>
+            <button id="step-plus-btn" type="button" class="step-btn" aria-label="金額を100円上げる">+100</button>
           </div>
           <div id="quick-amounts" class="quick-amounts" role="group" aria-label="金額のクイック入力">
             <button type="button" data-amount="1000" class="quick-btn" aria-pressed="false">1,000円</button>
@@ -237,20 +237,15 @@
 
       <!-- Results Workspace -->
       <div class="workspace-results">
-        <section aria-label="最適プラットフォームの判定結果">
-          <div id="best-result-container" aria-live="polite" aria-atomic="true"></div>
-        </section>
+        <div id="best-result-container" class="status-slot is-empty" aria-live="polite" aria-atomic="true"></div>
 
-        <section class="list-section" aria-label="3大フリマ一括比較結果">
+        <section id="comparison-section" class="list-section" aria-label="3大フリマ一括比較結果">
           <div class="section-header-bar">
-            <h2 class="section-heading">3大フリマ一括比較</h2>
-            <div class="section-header-actions">
-              <div class="sort-control-group">
-                <span class="sort-label">並び順</span>
-                <button id="sort-order-btn" type="button" class="sort-btn" aria-pressed="true">お得順</button>
-              </div>
-              <button id="copy-result-btn" type="button" class="copy-btn">結果をコピー</button>
+            <div class="section-heading-group">
+              <h2 id="comparison-heading" class="section-heading" tabindex="-1">3大フリマ一括比較</h2>
+              <span id="comparison-order-note" class="section-order-note">手取りが多い順</span>
             </div>
+            <button id="copy-result-btn" type="button" class="copy-btn">結果をコピー</button>
           </div>
           <div id="comparison-list" class="comparison-list"></div>
         </section>
@@ -276,7 +271,7 @@
         <div class="faq-item">
           <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-panel-1">
             <span>Q. 楽天ラクマの手数料4.5%〜10%はどのような基準で決まりますか？</span>
-            <span class="accordion-icon" aria-hidden="true">＋</span>
+            <span class="chevron-icon" aria-hidden="true"></span>
           </button>
           <div id="faq-panel-1" class="faq-panel" hidden>
             楽天ラクマの販売手数料は、前月から当月の販売達成回数と合計販売金額に応じて6段階（10% / 9% / 8% / 7% / 6% / 4.5%）で変動します。初期状態は10%で、4回かつ5,000円以上で9%、6回かつ10,000円以上で8%、8回かつ30,000円以上で7%、10回かつ50,000円以上で6%、10回かつ100,000円以上で4.5%が適用されます。
@@ -285,7 +280,7 @@
         <div class="faq-item">
           <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-panel-2">
             <span>Q. Yahoo!フリマの手数料計算で5%と1円の差が出るのはなぜですか？</span>
-            <span class="accordion-icon" aria-hidden="true">＋</span>
+            <span class="chevron-icon" aria-hidden="true"></span>
           </button>
           <div id="faq-panel-2" class="faq-panel" hidden>
             Yahoo!フリマの公式仕様では「販売価格 × 4.54%（1円未満四捨五入）」で税抜手数料を算出し、そこに消費税10%を加えた合計（1円未満切り捨て）を販売手数料とするため、単純な「販売価格 × 5%」と1円前後の端数差が生じることがあります。
@@ -294,7 +289,7 @@
         <div class="faq-item">
           <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-panel-3">
             <span>Q. 赤字を回避するための最低販売価格はどう考えればよいですか？</span>
-            <span class="accordion-icon" aria-hidden="true">＋</span>
+            <span class="chevron-icon" aria-hidden="true"></span>
           </button>
           <div id="faq-panel-3" class="faq-panel" hidden>
             販売価格から販売手数料・送料（専用BOX代込み）・原価および梱包資材費をすべて引いても0円以上になる価格が損益分岐点売価です。本ツールの順算モードでは、各社の損益分岐点売価と10%値下げ時の手取りも自動表示するため、値下げ交渉に応じられる下限の目安として活用できます。
@@ -303,7 +298,7 @@
         <div class="faq-item">
           <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-panel-4">
             <span>Q. 入力した金額や手数料率などの条件は保存されますか？</span>
-            <span class="accordion-icon" aria-hidden="true">＋</span>
+            <span class="chevron-icon" aria-hidden="true"></span>
           </button>
           <div id="faq-panel-4" class="faq-panel" hidden>
             初期設定では保存されません。「入力条件を保存する」トグルをONにした場合のみ、お使いのブラウザ（localStorage）へ入力条件を保存します。OFFに戻すと保存データは即座に削除されます。
@@ -405,7 +400,7 @@
   </main>
 
   <!-- Mobile Sticky Summary Bar -->
-  <div id="mobile-sticky-bar" class="mobile-sticky-bar" aria-live="polite"></div>
+  <div id="mobile-sticky-bar" class="mobile-sticky-bar is-hidden" aria-hidden="true" aria-live="polite"></div>
 
   <!-- Footer & Sources -->
   <footer class="site-footer">

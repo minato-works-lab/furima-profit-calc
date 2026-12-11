@@ -146,6 +146,7 @@ function createDomSandbox(initialStorage = {}, initialSearch = '') {
       visit(this);
       return out;
     }
+    focus() {}
     select() {}
     scrollIntoView() {}
   }
@@ -195,11 +196,14 @@ function createDomSandbox(initialStorage = {}, initialSearch = '') {
   makeStaticEl('p', 'rakuma-condition');
   makeStaticEl('input', 'opt-include-box', { checked: true });
   makeStaticEl('input', 'opt-save-prefs', { checked: false });
-  makeStaticEl('div', 'best-result-container');
+  makeStaticEl('div', 'best-result-container', { className: 'status-slot is-empty' });
+  makeStaticEl('section', 'comparison-section');
+  makeStaticEl('h2', 'comparison-heading', { tabIndex: -1 });
+  makeStaticEl('span', 'comparison-order-note');
+  makeStaticEl('span', 'advanced-summary-meta');
   makeStaticEl('div', 'comparison-list');
-  makeStaticEl('button', 'sort-order-btn');
   makeStaticEl('button', 'copy-result-btn');
-  makeStaticEl('div', 'mobile-sticky-bar');
+  makeStaticEl('div', 'mobile-sticky-bar', { className: 'mobile-sticky-bar is-hidden' });
   makeStaticEl('div', 'toast');
 
   const faqCount = (html.match(/class="faq-trigger"/g) || []).length;
@@ -210,8 +214,7 @@ function createDomSandbox(initialStorage = {}, initialSearch = '') {
     trigger.setAttribute('aria-expanded', 'false');
     trigger.setAttribute('aria-controls', panel.id);
     const icon = new ElementMock('span');
-    icon.className = 'accordion-icon';
-    icon.textContent = '＋';
+    icon.className = 'chevron-icon';
     trigger.appendChild(icon);
   }
 
@@ -228,10 +231,21 @@ function createDomSandbox(initialStorage = {}, initialSearch = '') {
     execCommand: () => true
   };
 
+  let intersectionCb = null;
+  class IntersectionObserverMock {
+    constructor(cb) {
+      intersectionCb = cb;
+    }
+    observe() {}
+    disconnect() {}
+  }
+
   const windowMock = {
     document: documentMock,
     location: { search: initialSearch },
     URLSearchParams,
+    IntersectionObserver: IntersectionObserverMock,
+    matchMedia: () => ({ matches: false }),
     localStorage: {
       getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
       setItem: (k, v) => storageMap.set(k, String(v)),
@@ -261,7 +275,10 @@ function createDomSandbox(initialStorage = {}, initialSearch = '') {
     window: windowMock,
     document: documentMock,
     storageMap,
-    getClipboard: () => clipboardText
+    getClipboard: () => clipboardText,
+    triggerIntersection: (isIntersecting) => {
+      if (intersectionCb) intersectionCb([{ isIntersecting }]);
+    }
   };
 }
 
@@ -360,16 +377,34 @@ test('validation helpers: reject empty, NaN, Infinity, decimals, negative, scien
   assert.equal(ENGINE.validateNonNegativeInt('-1', 9999999), null);
 });
 
-test('UI integration: mode switch, Rakuma tiers, custom shipping, copy, FAQ, and opt-in storage', async () => {
+test('UI integration: status slot, mode switch, Rakuma tiers, sticky bar, copy, and opt-in storage', async () => {
   const sb = createDomSandbox();
   const best = sb.document.getElementById('best-result-container');
   const list = sb.document.getElementById('comparison-list');
   const copyBtn = sb.document.getElementById('copy-result-btn');
+  const stickyBar = sb.document.getElementById('mobile-sticky-bar');
+  const orderNote = sb.document.getElementById('comparison-order-note');
 
   // Default: 3000 yen, Nekopos, Rakuma 10% -> Yahoo (149 fee + 210 ship = 359, profit 2641) wins
-  assert.ok(best.textContent.includes('Yahoo!フリマ'));
-  assert.ok(best.textContent.includes('2,641円'));
+  // Status slot stays hidden/empty in normal valid profitable state
+  assert.equal(best.classList.contains('is-empty'), true);
+  assert.equal(best.textContent, '');
   assert.equal(list.children.length, 3);
+  assert.ok(list.children[0].textContent.includes('Yahoo!フリマ'));
+  assert.ok(list.children[0].textContent.includes('2,641円'));
+  assert.ok(list.children[0].textContent.includes('メルカリ比 +151円'));
+  assert.ok(stickyBar.textContent.includes('Yahoo!フリマ'));
+  assert.ok(stickyBar.textContent.includes('2,641円'));
+  assert.ok(stickyBar.textContent.includes('3社を比較 ↓'));
+  assert.equal(orderNote.textContent, '手取りが多い順');
+
+  // IntersectionObserver toggles sticky bar visibility
+  sb.triggerIntersection(true);
+  assert.equal(stickyBar.classList.contains('is-hidden'), true);
+  assert.equal(stickyBar.getAttribute('aria-hidden'), 'true');
+  sb.triggerIntersection(false);
+  assert.equal(stickyBar.classList.contains('is-hidden'), false);
+  assert.equal(stickyBar.getAttribute('aria-hidden'), 'false');
 
   // Switch Rakuma tier to 4.5% -> Rakuma (135 fee + 200 ship = 335, profit 2665) wins
   const tier45 = sb.document
@@ -377,8 +412,10 @@ test('UI integration: mode switch, Rakuma tiers, custom shipping, copy, FAQ, and
     .querySelectorAll('.tier-btn')
     .find((b) => b.dataset.rate === '4.5');
   tier45.dispatchEvent({ type: 'click' });
-  assert.ok(best.textContent.includes('楽天ラクマ'));
-  assert.ok(best.textContent.includes('2,665円'));
+  assert.ok(list.children[0].textContent.includes('楽天ラクマ'));
+  assert.ok(list.children[0].textContent.includes('2,665円'));
+  assert.ok(stickyBar.textContent.includes('楽天ラクマ'));
+  assert.ok(stickyBar.textContent.includes('2,665円'));
 
   // Switch to reverse mode
   const revBtn = sb.document
@@ -386,19 +423,23 @@ test('UI integration: mode switch, Rakuma tiers, custom shipping, copy, FAQ, and
     .querySelectorAll('.mode-btn')
     .find((b) => b.dataset.mode === 'reverse');
   revBtn.dispatchEvent({ type: 'click' });
-  assert.ok(best.textContent.includes('目標達成'));
+  assert.equal(best.classList.contains('is-empty'), true);
+  assert.equal(orderNote.textContent, '出品価格が安い順');
+  assert.ok(list.children[0].textContent.includes('最安出品'));
   assert.ok(list.textContent.includes('おすすめ出品価格'));
+  assert.ok(stickyBar.textContent.includes('最安必要売価'));
 
   // Copy works
   await copyBtn.dispatchEvent({ type: 'click' });
   assert.ok(sb.getClipboard().includes('目標手取り'));
 
-  // Invalid input clears list and disables copy
+  // Invalid input shows error in status slot, clears list, disables copy
   const amtInput = sb.document.getElementById('input-amount');
   amtInput.value = '-50';
   amtInput.dispatchEvent({ type: 'input' });
   assert.equal(list.children.length, 0);
   assert.equal(copyBtn.disabled, true);
+  assert.equal(best.classList.contains('is-empty'), false);
   assert.ok(best.textContent.includes('入力値を確認してください'));
 
   // Opt-in localStorage off by default, writes only when checked, deletes when unchecked
@@ -416,52 +457,65 @@ test('UI integration: mode switch, Rakuma tiers, custom shipping, copy, FAQ, and
   const sbCorrupt = createDomSandbox({
     furima_profit_prefs_v1: '{"savePrefs":true,"mode":"<script>","price":"NaN","rakumaRate":999}'
   });
-  assert.ok(sbCorrupt.document.getElementById('best-result-container').textContent.includes('2,641円'));
+  assert.equal(sbCorrupt.document.getElementById('best-result-container').classList.contains('is-empty'), true);
+  assert.ok(sbCorrupt.document.getElementById('comparison-list').children[0].textContent.includes('2,641円'));
 });
 
-test('UX improvements: URL params, steppers, Yahoo toggle, suggest tap, deficit recovery, sort order, empty cost', () => {
+test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, suggest tap, deficit sticky bar', () => {
   // 1. URL parameters override defaults & ignore invalid params
   const sbUrl = createDomSandbox({}, '?shipping=post_mini&price=4500&rakuma=6');
   assert.equal(sbUrl.document.getElementById('shipping-select').value, 'post_mini');
-  assert.equal(sbUrl.document.getElementById('input-amount').value, '4500');
+  assert.equal(sbUrl.document.getElementById('input-amount').value, '4,500');
   assert.equal(sbUrl.document.getElementById('input-cost').value, '');
   assert.ok(sbUrl.document.getElementById('rakuma-condition').textContent.includes('10回以上かつ50,000円以上'));
 
   const sbBadUrl = createDomSandbox({}, '?shipping=evil&price=10&rakuma=1e1&box=abc');
   assert.equal(sbBadUrl.document.getElementById('shipping-select').value, 'nekopos');
-  assert.equal(sbBadUrl.document.getElementById('input-amount').value, '3000');
+  assert.equal(sbBadUrl.document.getElementById('input-amount').value, '3,000');
   assert.equal(sbBadUrl.document.getElementById('opt-include-box').checked, true);
 
   const sbBoxOff = createDomSandbox({}, '?shipping=post_mini&box=0');
   assert.equal(sbBoxOff.document.getElementById('shipping-select').value, 'post_mini');
   assert.equal(sbBoxOff.document.getElementById('opt-include-box').checked, false);
-  assert.ok(sbBoxOff.document.getElementById('best-result-container').textContent.includes('送料 160円'));
+  const boxOffText = sbBoxOff.document.getElementById('comparison-list').children[0].textContent;
+  assert.ok(boxOffText.includes('送料（資材費除く）'));
+  assert.ok(boxOffText.includes('160円'));
 
   const sbBoxOn = createDomSandbox({}, '?shipping=post_mini&box=1');
   assert.equal(sbBoxOn.document.getElementById('opt-include-box').checked, true);
-  assert.ok(sbBoxOn.document.getElementById('best-result-container').textContent.includes('送料・資材費込 180円'));
+  const boxOnText = sbBoxOn.document.getElementById('comparison-list').children[0].textContent;
+  assert.ok(boxOnText.includes('送料（資材込）'));
+  assert.ok(boxOnText.includes('180円'));
 
-  // 2. Steppers (-100 / +100) and lower clamp at 300
+  // 2. Steppers (-100 / +100) keep comma formatting and clamp lower bound at 300
   const sb = createDomSandbox();
   const amtInput = sb.document.getElementById('input-amount');
   const minusBtn = sb.document.getElementById('step-minus-btn');
   const plusBtn = sb.document.getElementById('step-plus-btn');
 
   plusBtn.dispatchEvent({ type: 'click' });
-  assert.equal(amtInput.value, '3100');
+  assert.equal(amtInput.value, '3,100');
   minusBtn.dispatchEvent({ type: 'click' });
+  assert.equal(amtInput.value, '3,000');
+
+  // Focus strips comma, blur restores comma, full-width IME digits normalize
+  amtInput.dispatchEvent({ type: 'focus' });
   assert.equal(amtInput.value, '3000');
+  amtInput.value = '４，５００';
+  amtInput.dispatchEvent({ type: 'input' });
+  amtInput.dispatchEvent({ type: 'blur' });
+  assert.equal(amtInput.value, '4,500');
 
   amtInput.value = '350';
   amtInput.dispatchEvent({ type: 'input' });
   minusBtn.dispatchEvent({ type: 'click' });
   assert.equal(amtInput.value, '300');
 
-  // 3. Empty cost behaves as 0
+  // 3. Empty cost behaves as 0 & status slot stays empty
   const costInput = sb.document.getElementById('input-cost');
   costInput.value = '';
   costInput.dispatchEvent({ type: 'input' });
-  assert.ok(sb.document.getElementById('best-result-container').textContent.length > 0);
+  assert.equal(sb.document.getElementById('best-result-container').classList.contains('is-empty'), true);
 
   // 4. Yahoo tooltip toggle (hidden by default, opens on click)
   const list = sb.document.getElementById('comparison-list');
@@ -473,12 +527,11 @@ test('UX improvements: URL params, steppers, Yahoo toggle, suggest tap, deficit 
   assert.equal(yahooTipBtn.getAttribute('aria-expanded'), 'true');
   assert.equal(yahooNote.hidden, false);
 
-  // 5. Sort order toggle (best order -> fixed order)
-  const sortBtn = sb.document.getElementById('sort-order-btn');
-  assert.equal(sortBtn.textContent, 'お得順');
-  sortBtn.dispatchEvent({ type: 'click' });
-  assert.equal(sortBtn.textContent, '固定順');
-  assert.ok(list.children[0].textContent.includes('メルカリ'));
+  // 5. Results remain sorted best-first with dynamic order note
+  amtInput.value = '3,000';
+  amtInput.dispatchEvent({ type: 'input' });
+  assert.ok(list.children[0].textContent.includes('Yahoo!フリマ'));
+  assert.equal(sb.document.getElementById('comparison-order-note').textContent, '手取りが多い順');
 
   // 6. Reverse mode suggest chip click switches to forward mode
   const revBtn = sb.document
@@ -491,13 +544,21 @@ test('UX improvements: URL params, steppers, Yahoo toggle, suggest tap, deficit 
   suggestBtn.dispatchEvent({ type: 'click' });
   assert.ok(sb.document.getElementById('amount-label').textContent.includes('販売予定価格'));
 
-  // 7. Deficit recovery button sets break-even price
+  // 7. Deficit shows status slot + switches sticky bar to deficit state, recovery restores healthy state
+  const best = sb.document.getElementById('best-result-container');
+  const stickyBar = sb.document.getElementById('mobile-sticky-bar');
   costInput.value = '5000';
   costInput.dispatchEvent({ type: 'input' });
-  const recoveryBtn = sb.document
-    .getElementById('best-result-container')
-    .querySelectorAll('.recovery-btn')[0];
+  assert.equal(best.classList.contains('is-empty'), false);
+  assert.ok(best.textContent.includes('赤字'));
+  assert.equal(stickyBar.classList.contains('is-deficit'), true);
+  assert.ok(stickyBar.textContent.includes('赤字（最少損失）'));
+  assert.equal(stickyBar.textContent.includes('最高手取り'), false);
+
+  const recoveryBtn = best.querySelectorAll('.recovery-btn')[0];
   assert.ok(recoveryBtn, 'Deficit recovery button should render when profit < 0');
   recoveryBtn.dispatchEvent({ type: 'click' });
-  assert.ok(Number(amtInput.value) > 5000);
+  assert.ok(Number(amtInput.value.replace(/,/g, '')) > 5000);
+  assert.equal(best.classList.contains('is-empty'), true);
+  assert.equal(stickyBar.classList.contains('is-deficit'), false);
 });
