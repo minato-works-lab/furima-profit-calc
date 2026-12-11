@@ -201,6 +201,12 @@ function createDomSandbox(initialStorage = {}, initialSearch = '') {
   makeStaticEl('h2', 'comparison-heading', { tabIndex: -1 });
   makeStaticEl('span', 'comparison-order-note');
   makeStaticEl('span', 'advanced-summary-meta');
+  const advancedDetails = makeStaticEl('details', 'advanced-options', { open: false });
+  const advancedSummary = new ElementMock('summary');
+  advancedSummary.className = 'advanced-summary';
+  advancedDetails.appendChild(advancedSummary);
+  const closeAdvancedBtn = makeStaticEl('button', 'close-advanced-btn');
+  advancedDetails.appendChild(closeAdvancedBtn);
   makeStaticEl('div', 'comparison-list');
   makeStaticEl('button', 'copy-result-btn');
   makeStaticEl('div', 'mobile-sticky-bar', { className: 'mobile-sticky-bar is-hidden' });
@@ -517,15 +523,41 @@ test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, su
   costInput.dispatchEvent({ type: 'input' });
   assert.equal(sb.document.getElementById('best-result-container').classList.contains('is-empty'), true);
 
-  // 4. Yahoo tooltip toggle (hidden by default, opens on click)
+  // 4. Yahoo tooltip collapse (closed by default, placed after main metric so value never shifts)
   const list = sb.document.getElementById('comparison-list');
+  const yahooCard = list.children[0];
   const yahooTipBtn = list.querySelectorAll('.tooltip-badge')[0];
-  const yahooNote = list.querySelectorAll('.yahoo-tooltip-note')[0];
+  const yahooCollapse = list.querySelectorAll('.yahoo-tooltip-collapse')[0];
   assert.equal(yahooTipBtn.getAttribute('aria-expanded'), 'false');
-  assert.equal(yahooNote.hidden, true);
+  assert.equal(yahooCollapse.classList.contains('is-open'), false);
+  assert.equal(yahooCollapse.getAttribute('aria-hidden'), 'true');
+  const mainMetricIdx = yahooCard.children.findIndex((c) => c.classList.contains('compare-main-metric'));
+  const noteIdx = yahooCard.children.indexOf(yahooCollapse);
+  assert.ok(mainMetricIdx >= 0 && noteIdx > mainMetricIdx, 'Yahoo note must render below main metric');
   yahooTipBtn.dispatchEvent({ type: 'click' });
   assert.equal(yahooTipBtn.getAttribute('aria-expanded'), 'true');
-  assert.equal(yahooNote.hidden, false);
+  assert.equal(yahooCollapse.classList.contains('is-open'), true);
+  assert.equal(yahooCollapse.getAttribute('aria-hidden'), 'false');
+
+  // Verify default Rakuma condition copy & hypothetical row divider class
+  assert.equal(sb.document.getElementById('rakuma-condition').textContent, '選択中の条件：初期（基準未満）');
+  const hypoRows = yahooCard.querySelectorAll('.is-hypothetical');
+  assert.equal(hypoRows.length, 1);
+  assert.ok(hypoRows[0].textContent.includes('10%値下げ時'));
+
+  // 4b. Opening advanced options forces sticky bar visible even while comparison is visible
+  const advOptions = sb.document.getElementById('advanced-options');
+  const closeAdvBtn = sb.document.getElementById('close-advanced-btn');
+  const stickyBar = sb.document.getElementById('mobile-sticky-bar');
+  sb.triggerIntersection(true);
+  assert.equal(stickyBar.classList.contains('is-hidden'), true);
+  advOptions.open = true;
+  advOptions.dispatchEvent({ type: 'toggle' });
+  assert.equal(stickyBar.classList.contains('is-hidden'), false);
+  assert.equal(stickyBar.getAttribute('aria-hidden'), 'false');
+  closeAdvBtn.dispatchEvent({ type: 'click' });
+  assert.equal(advOptions.open, false);
+  assert.equal(stickyBar.classList.contains('is-hidden'), true);
 
   // 5. Results remain sorted best-first with dynamic order note
   amtInput.value = '3,000';
@@ -546,7 +578,6 @@ test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, su
 
   // 7. Deficit shows status slot + switches sticky bar to deficit state, recovery restores healthy state
   const best = sb.document.getElementById('best-result-container');
-  const stickyBar = sb.document.getElementById('mobile-sticky-bar');
   costInput.value = '5000';
   costInput.dispatchEvent({ type: 'input' });
   assert.equal(best.classList.contains('is-empty'), false);

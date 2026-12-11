@@ -155,7 +155,7 @@
         </fieldset>
 
         <!-- Secondary Options (Collapsed by default for Result-First viewport) -->
-        <details class="advanced-options">
+        <details id="advanced-options" class="advanced-options">
           <summary class="advanced-summary">
             <span class="advanced-summary-title">詳細条件を調整</span>
             <span id="advanced-summary-meta" class="advanced-summary-meta">ネコポス・ラクマ10%・資材込</span>
@@ -202,14 +202,32 @@
             <fieldset class="field-group">
               <legend class="group-label">楽天ラクマ 販売手数料率（6段階）</legend>
               <div id="rakuma-tiers" class="tier-grid" role="group" aria-label="楽天ラクマの手数料率選択">
-                <button type="button" data-rate="10" class="tier-btn is-active" aria-pressed="true">10%</button>
-                <button type="button" data-rate="9" class="tier-btn" aria-pressed="false">9%</button>
-                <button type="button" data-rate="8" class="tier-btn" aria-pressed="false">8%</button>
-                <button type="button" data-rate="7" class="tier-btn" aria-pressed="false">7%</button>
-                <button type="button" data-rate="6" class="tier-btn" aria-pressed="false">6%</button>
-                <button type="button" data-rate="4.5" class="tier-btn" aria-pressed="false">4.5%</button>
+                <button type="button" data-rate="10" class="tier-btn is-active" aria-pressed="true">
+                  <span class="tier-rate">10%</span>
+                  <span class="tier-sub">初期</span>
+                </button>
+                <button type="button" data-rate="9" class="tier-btn" aria-pressed="false">
+                  <span class="tier-rate">9%</span>
+                  <span class="tier-sub">4回/5千円〜</span>
+                </button>
+                <button type="button" data-rate="8" class="tier-btn" aria-pressed="false">
+                  <span class="tier-rate">8%</span>
+                  <span class="tier-sub">6回/1万円〜</span>
+                </button>
+                <button type="button" data-rate="7" class="tier-btn" aria-pressed="false">
+                  <span class="tier-rate">7%</span>
+                  <span class="tier-sub">8回/3万円〜</span>
+                </button>
+                <button type="button" data-rate="6" class="tier-btn" aria-pressed="false">
+                  <span class="tier-rate">6%</span>
+                  <span class="tier-sub">10回/5万円〜</span>
+                </button>
+                <button type="button" data-rate="4.5" class="tier-btn" aria-pressed="false">
+                  <span class="tier-rate">4.5%</span>
+                  <span class="tier-sub">10回/10万円〜</span>
+                </button>
               </div>
-              <p id="rakuma-condition" class="tier-condition">選択中の条件：初期・基準未満</p>
+              <p id="rakuma-condition" class="tier-condition">選択中の条件：初期（基準未満）</p>
             </fieldset>
 
             <!-- Options -->
@@ -231,6 +249,7 @@
                 </span>
               </label>
             </div>
+            <button id="close-advanced-btn" type="button" class="advanced-close-btn">詳細条件を閉じる</button>
           </div>
         </details>
       </section>
@@ -254,10 +273,10 @@
           <summary class="calc-basis-summary">計算ルール・端数処理を見る（2026/12/06 公式確認）</summary>
           <div class="calc-basis">
             <ul class="calc-basis-list">
-              <li>メルカリ：販売価格 × 10%（1円未満切り捨て）</li>
-              <li>楽天ラクマ：販売価格 × 選択料率 4.5%〜10%（税込・1円未満切り捨て）</li>
-              <li>Yahoo!フリマ：税抜 4.54%（1円未満四捨五入）＋ 消費税 10%（1円未満切り捨て）</li>
-              <li>逆算モードは目標手取りを1円も割り込まない最小の整数出品価格（300円以上）を算出。入力値はブラウザ内のみで処理し外部送信しません（<a href="#footer-sources" class="calc-basis-link">公式出典一覧</a>）。</li>
+              <li><strong>メルカリ：</strong>販売価格 × 10%（1円未満切り捨て）</li>
+              <li><strong>楽天ラクマ：</strong>販売価格 × 選択料率 4.5%〜10%（税込・1円未満切り捨て）</li>
+              <li><strong>Yahoo!フリマ：</strong>税抜 4.54%（1円未満四捨五入）＋ 消費税 10%（1円未満切り捨て）</li>
+              <li><strong>逆算・プライバシー：</strong>逆算モードは目標手取りを1円も割り込まない最小の整数出品価格（300円以上）を算出。入力値はブラウザ内のみで処理し外部送信しません（<a href="#footer-sources" class="calc-basis-link">公式出典一覧</a>）。</li>
             </ul>
           </div>
         </details>
@@ -274,7 +293,41 @@
             <span class="chevron-icon" aria-hidden="true"></span>
           </button>
           <div id="faq-panel-1" class="faq-panel" hidden>
-            楽天ラクマの販売手数料は、前月から当月の販売達成回数と合計販売金額に応じて6段階（10% / 9% / 8% / 7% / 6% / 4.5%）で変動します。初期状態は10%で、4回かつ5,000円以上で9%、6回かつ10,000円以上で8%、8回かつ30,000円以上で7%、10回かつ50,000円以上で6%、10回かつ100,000円以上で4.5%が適用されます。
+            <p class="faq-lead">前月〜当月の販売達成回数と合計販売金額に応じて、以下の6段階で決まります。</p>
+            <table class="faq-rate-table">
+              <thead>
+                <tr>
+                  <th scope="col">手数料率</th>
+                  <th scope="col">達成条件（前月〜当月）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>10%</td>
+                  <td>初期（基準未満）</td>
+                </tr>
+                <tr>
+                  <td>9%</td>
+                  <td>4回以上・5,000円以上</td>
+                </tr>
+                <tr>
+                  <td>8%</td>
+                  <td>6回以上・10,000円以上</td>
+                </tr>
+                <tr>
+                  <td>7%</td>
+                  <td>8回以上・30,000円以上</td>
+                </tr>
+                <tr>
+                  <td>6%</td>
+                  <td>10回以上・50,000円以上</td>
+                </tr>
+                <tr>
+                  <td>4.5%</td>
+                  <td>10回以上・100,000円以上</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
         <div class="faq-item">
@@ -283,7 +336,7 @@
             <span class="chevron-icon" aria-hidden="true"></span>
           </button>
           <div id="faq-panel-2" class="faq-panel" hidden>
-            Yahoo!フリマの公式仕様では「販売価格 × 4.54%（1円未満四捨五入）」で税抜手数料を算出し、そこに消費税10%を加えた合計（1円未満切り捨て）を販売手数料とするため、単純な「販売価格 × 5%」と1円前後の端数差が生じることがあります。
+            <p>Yahoo!フリマの公式仕様では「販売価格 × 4.54%（1円未満四捨五入）」で税抜手数料を算出し、そこに消費税10%を加えた合計（1円未満切り捨て）を販売手数料とするため、単純な「販売価格 × 5%」と1円前後の端数差が生じることがあります。</p>
           </div>
         </div>
         <div class="faq-item">
@@ -292,7 +345,7 @@
             <span class="chevron-icon" aria-hidden="true"></span>
           </button>
           <div id="faq-panel-3" class="faq-panel" hidden>
-            販売価格から販売手数料・送料（専用BOX代込み）・原価および梱包資材費をすべて引いても0円以上になる価格が損益分岐点売価です。本ツールの順算モードでは、各社の損益分岐点売価と10%値下げ時の手取りも自動表示するため、値下げ交渉に応じられる下限の目安として活用できます。
+            <p>販売価格から販売手数料・送料（専用BOX代込み）・原価および梱包資材費をすべて引いても0円以上になる価格が損益分岐点売価です。本ツールの順算モードでは、各社の損益分岐点売価と10%値下げ時の手取りも自動表示するため、値下げ交渉に応じられる下限の目安として活用できます。</p>
           </div>
         </div>
         <div class="faq-item">
@@ -301,7 +354,7 @@
             <span class="chevron-icon" aria-hidden="true"></span>
           </button>
           <div id="faq-panel-4" class="faq-panel" hidden>
-            初期設定では保存されません。「入力条件を保存する」トグルをONにした場合のみ、お使いのブラウザ（localStorage）へ入力条件を保存します。OFFに戻すと保存データは即座に削除されます。
+            <p>初期設定では保存されません。「入力条件を保存する」トグルをONにした場合のみ、お使いのブラウザ（localStorage）へ入力条件を保存します。OFFに戻すと保存データは即座に削除されます。</p>
           </div>
         </div>
       </div>

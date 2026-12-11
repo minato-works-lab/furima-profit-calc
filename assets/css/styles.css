@@ -600,9 +600,30 @@ body {
 
 .advanced-body {
   padding-top: 12px;
+  padding-bottom: 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.advanced-close-btn {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.advanced-close-btn:hover {
+  background-color: var(--bg-subtle);
+  border-color: var(--border-focus);
+  color: var(--primary);
 }
 
 /* Shipping Select */
@@ -681,16 +702,33 @@ body {
 }
 
 .tier-btn {
-  min-height: 36px;
-  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 6px 4px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background-color: var(--bg-surface);
   color: var(--text-main);
-  font-size: 13px;
-  font-weight: 700;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
+}
+
+.tier-rate {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tier-sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+  line-height: 1.2;
 }
 
 .tier-btn:hover {
@@ -701,6 +739,10 @@ body {
   background-color: var(--primary);
   color: var(--bg-surface);
   border-color: var(--primary);
+}
+
+.tier-btn.is-active .tier-sub {
+  color: #dbeafe;
 }
 
 .tier-condition {
@@ -1013,33 +1055,94 @@ body {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .tooltip-badge {
-  border: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--primary);
   font-size: 13px;
   font-weight: 600;
-  padding: 2px 0;
+  padding: 2px 6px;
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.tooltip-badge::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.2s ease;
+  margin-top: -2px;
+}
+
+.tooltip-badge[aria-expanded='true'] {
+  background-color: var(--primary-soft);
+  border-color: var(--primary-border);
+  text-decoration: none;
+}
+
+.tooltip-badge[aria-expanded='true']::after {
+  transform: rotate(225deg);
+  margin-top: 2px;
 }
 
 .tooltip-badge:hover {
   color: var(--primary-hover);
+  background-color: var(--primary-soft);
+}
+
+.yahoo-tooltip-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.22s ease, opacity 0.2s ease;
+}
+
+.yahoo-tooltip-collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.yahoo-tooltip-collapse-inner {
+  overflow: hidden;
 }
 
 .yahoo-tooltip-note {
-  margin: 0;
+  margin: 2px 0 4px;
+  max-width: 480px;
   font-size: 13px;
+  line-height: 1.65;
   color: var(--text-secondary);
   background-color: var(--bg-subtle);
   border-left: 3px solid var(--yahoo-accent);
-  padding: 8px 12px;
+  padding: 10px 12px;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.compare-card.is-best .yahoo-tooltip-note {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--primary-hairline);
+  border-left: 3px solid var(--yahoo-accent);
+}
+
+.yahoo-tooltip-note p {
+  margin: 0;
+}
+
+.yahoo-tooltip-note p + p {
+  margin-top: 4px;
 }
 
 .compare-main-metric {
@@ -1090,12 +1193,12 @@ body {
 
 .margin-label {
   font-weight: 500;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .margin-value {
   font-weight: 700;
-  color: var(--text-secondary);
+  color: var(--text-main);
 }
 
 /* Collapsible Breakdown inside Comparison Row */
@@ -1132,39 +1235,43 @@ body {
 }
 
 .breakdown-body {
-  padding-top: 8px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  background-color: #f9fafb;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+}
+
+.compare-card.is-best .breakdown-body {
+  background-color: var(--bg-surface);
+  border-color: var(--primary-hairline);
 }
 
 .compare-formula {
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 .breakdown-grid {
   margin: 0;
+  width: 100%;
+  max-width: 480px;
   display: grid;
   grid-template-columns: 1fr;
   gap: 0;
-}
-
-@media (min-width: 640px) {
-  .breakdown-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0 24px;
-  }
 }
 
 .breakdown-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   font-size: 13px;
-  padding: 6px 0;
+  padding: 7px 0;
   border-bottom: 1px solid var(--border-hairline);
 }
 
@@ -1172,8 +1279,19 @@ body {
   border-bottom-color: var(--primary-hairline);
 }
 
+.breakdown-row.is-hypothetical {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.breakdown-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
 .breakdown-row dt {
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .breakdown-row dd {
@@ -1269,10 +1387,14 @@ body {
 }
 
 .calc-basis {
-  padding-top: 8px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  background-color: #f9fafb;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
   font-size: 13px;
-  line-height: 1.65;
-  color: var(--text-muted);
+  line-height: 1.75;
+  color: var(--text-secondary);
 }
 
 .calc-basis-list {
@@ -1281,7 +1403,11 @@ body {
 }
 
 .calc-basis-list li + li {
-  margin-top: 4px;
+  margin-top: 8px;
+}
+
+.calc-basis-list strong {
+  color: var(--text-main);
 }
 
 .calc-basis-link {
@@ -1341,10 +1467,54 @@ body {
 }
 
 .faq-panel {
-  padding: 0 0 16px;
+  padding: 4px 0 18px;
   font-size: 14px;
-  line-height: 1.65;
+  line-height: 1.7;
   color: var(--text-secondary);
+}
+
+.faq-panel p {
+  margin: 0;
+}
+
+.faq-rate-table {
+  width: 100%;
+  max-width: 420px;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 13px;
+  background-color: #f9fafb;
+  border: 1px solid var(--border-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.faq-rate-table th,
+.faq-rate-table td {
+  padding: 7px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.faq-rate-table th {
+  font-weight: 700;
+  color: var(--text-main);
+  background-color: var(--bg-subtle);
+  border-bottom-color: var(--border-subtle);
+}
+
+.faq-rate-table th:first-child,
+.faq-rate-table td:first-child {
+  white-space: nowrap;
+  width: 88px;
+}
+
+.faq-rate-table td:first-child {
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.faq-rate-table tr:last-child td {
+  border-bottom: 0;
 }
 
 /* PR Section (Restrained Outline Buttons, No Blank Thumbnails) */

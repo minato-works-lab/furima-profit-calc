@@ -436,6 +436,8 @@
     const elComparisonOrderNote = document.getElementById('comparison-order-note');
     const elComparisonList = document.getElementById('comparison-list');
     const elCopyBtn = document.getElementById('copy-result-btn');
+    const elAdvancedOptions = document.getElementById('advanced-options');
+    const elCloseAdvancedBtn = document.getElementById('close-advanced-btn');
     const elAdvancedSummaryMeta = document.getElementById('advanced-summary-meta');
     const elMobileStickyBar = document.getElementById('mobile-sticky-bar');
     const elToast = document.getElementById('toast');
@@ -453,6 +455,11 @@
     let lastCopyText = '';
     let toastTimer = null;
     let isComparisonVisible = false;
+    let isAdvancedOpen = Boolean(elAdvancedOptions && elAdvancedOptions.open);
+
+    function shouldShowStickyBar() {
+      return isAdvancedOpen || !isComparisonVisible;
+    }
 
     function showToast(msg) {
       if (!elToast) return;
@@ -593,7 +600,7 @@
         elMobileStickyBar.appendChild(
           createEl('span', { className: 'sticky-bar-error', text: info.message })
         );
-        applyStickyBarVisibility(!isComparisonVisible);
+        applyStickyBarVisibility(shouldShowStickyBar());
         return;
       }
 
@@ -637,7 +644,7 @@
 
       elMobileStickyBar.appendChild(textCol);
       elMobileStickyBar.appendChild(jumpBtn);
-      applyStickyBarVisibility(!isComparisonVisible);
+      applyStickyBarVisibility(shouldShowStickyBar());
     }
 
     function renderStatusSlot(status) {
@@ -874,24 +881,32 @@
         const noteId = `fee-note-${pid}`;
         const tipBtn = createEl('button', {
           className: 'tooltip-badge',
-          text: '1円差の理由 ?',
+          text: '1円差の理由',
           attrs: {
             type: 'button',
             'aria-expanded': 'false',
             'aria-controls': noteId
           }
         });
-        noteEl = createEl('p', {
-          className: 'yahoo-tooltip-note',
-          text: pInfo.feeTooltip,
-          attrs: { id: noteId }
+        noteEl = createEl('div', {
+          className: 'yahoo-tooltip-collapse',
+          attrs: { id: noteId, 'aria-hidden': 'true' }
         });
-        noteEl.hidden = true;
+        const noteInner = createEl('div', { className: 'yahoo-tooltip-collapse-inner' });
+        const noteBox = createEl('div', { className: 'yahoo-tooltip-note' });
+        for (const line of String(pInfo.feeTooltip).split('\n')) {
+          if (line.trim()) {
+            noteBox.appendChild(createEl('p', { text: line }));
+          }
+        }
+        noteInner.appendChild(noteBox);
+        noteEl.appendChild(noteInner);
 
         tipBtn.addEventListener('click', () => {
-          const isOpen = tipBtn.getAttribute('aria-expanded') === 'true';
-          tipBtn.setAttribute('aria-expanded', String(!isOpen));
-          noteEl.hidden = isOpen;
+          const nextOpen = tipBtn.getAttribute('aria-expanded') !== 'true';
+          tipBtn.setAttribute('aria-expanded', String(nextOpen));
+          noteEl.classList.toggle('is-open', nextOpen);
+          noteEl.setAttribute('aria-hidden', String(!nextOpen));
         });
 
         feeMeta.appendChild(tipBtn);
@@ -899,10 +914,7 @@
 
       header.appendChild(feeMeta);
       card.appendChild(header);
-
-      if (noteEl) {
-        card.appendChild(noteEl);
-      }
+      return noteEl;
     }
 
     function createMarginDisplay(marginValue) {
@@ -927,7 +939,7 @@
         const card = createEl('article', {
           className: `compare-card ${isBest ? 'is-best' : ''}`
         });
-        appendPlatformCardHeader(card, r.platform, badgeText, diffText);
+        const noteEl = appendPlatformCardHeader(card, r.platform, badgeText, diffText);
 
         const mainRow = createEl('div', { className: 'compare-main-metric' });
         mainRow.appendChild(
@@ -943,6 +955,10 @@
         valueWrap.appendChild(createMarginDisplay(r.margin));
         mainRow.appendChild(valueWrap);
         card.appendChild(mainRow);
+
+        if (noteEl) {
+          card.appendChild(noteEl);
+        }
 
         const details = createEl('details', { className: 'breakdown-details' });
         const summary = createEl('summary', { className: 'breakdown-summary' });
@@ -964,19 +980,25 @@
         const breakdownGrid = createEl('dl', { className: 'breakdown-grid' });
         const shippingLabel = state.includeBox ? '送料（資材込）' : '送料（資材費除く）';
         const rows = [
-          ['販売手数料', formatYen(r.fee)],
-          [shippingLabel, `${formatYen(r.shipping)}（${r.shipInfo.boxNote}）`],
-          ['原価・その他資材', formatYen(r.extraCost)],
-          ['10%値下げ時', `${formatYen(r.discountedPrice)} → 手取り ${formatYen(r.discountedProfit)}`],
-          [
-            '損益分岐点売価',
-            r.breakEvenPrice !== null ? formatYen(r.breakEvenPrice) : '上限超過'
-          ]
+          { label: '販売手数料', val: formatYen(r.fee) },
+          { label: shippingLabel, val: `${formatYen(r.shipping)}（${r.shipInfo.boxNote}）` },
+          { label: '原価・その他資材', val: formatYen(r.extraCost) },
+          {
+            label: '損益分岐点売価',
+            val: r.breakEvenPrice !== null ? formatYen(r.breakEvenPrice) : '上限超過'
+          },
+          {
+            label: '10%値下げ時（目安）',
+            val: `${formatYen(r.discountedPrice)} → 手取り ${formatYen(r.discountedProfit)}`,
+            isHypothetical: true
+          }
         ];
-        for (const [label, val] of rows) {
-          const item = createEl('div', { className: 'breakdown-row' });
-          item.appendChild(createEl('dt', { text: label }));
-          item.appendChild(createEl('dd', { text: val }));
+        for (const row of rows) {
+          const item = createEl('div', {
+            className: `breakdown-row${row.isHypothetical ? ' is-hypothetical' : ''}`
+          });
+          item.appendChild(createEl('dt', { text: row.label }));
+          item.appendChild(createEl('dd', { text: row.val }));
           breakdownGrid.appendChild(item);
         }
         breakdownBody.appendChild(breakdownGrid);
@@ -1013,7 +1035,7 @@
         const card = createEl('article', {
           className: `compare-card ${isBest ? 'is-best' : ''}`
         });
-        appendPlatformCardHeader(card, r.platform, badgeText, diffText);
+        const noteEl = appendPlatformCardHeader(card, r.platform, badgeText, diffText);
 
         const mainRow = createEl('div', { className: 'compare-main-metric' });
         mainRow.appendChild(
@@ -1031,6 +1053,10 @@
         }
         mainRow.appendChild(valueWrap);
         card.appendChild(mainRow);
+
+        if (noteEl) {
+          card.appendChild(noteEl);
+        }
 
         if (r.requiredPrice !== null) {
           const details = createEl('details', { className: 'breakdown-details' });
@@ -1295,13 +1321,34 @@
       });
     });
 
+    if (elAdvancedOptions) {
+      elAdvancedOptions.addEventListener('toggle', () => {
+        isAdvancedOpen = Boolean(elAdvancedOptions.open);
+        applyStickyBarVisibility(shouldShowStickyBar());
+      });
+    }
+
+    if (elCloseAdvancedBtn && elAdvancedOptions) {
+      elCloseAdvancedBtn.addEventListener('click', () => {
+        elAdvancedOptions.open = false;
+        isAdvancedOpen = false;
+        applyStickyBarVisibility(shouldShowStickyBar());
+        const summaryEl = elAdvancedOptions.querySelector
+          ? elAdvancedOptions.querySelector('.advanced-summary')
+          : null;
+        if (summaryEl && typeof summaryEl.focus === 'function') {
+          summaryEl.focus();
+        }
+      });
+    }
+
     if (elMobileStickyBar && typeof global.IntersectionObserver === 'function') {
       const observeTarget = elComparisonSection || elComparisonList;
       const observer = new global.IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
             isComparisonVisible = Boolean(entry.isIntersecting);
-            applyStickyBarVisibility(!isComparisonVisible);
+            applyStickyBarVisibility(shouldShowStickyBar());
           }
         },
         { threshold: 0.05 }

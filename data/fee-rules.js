@@ -25,19 +25,20 @@
       badgeClass: 'platform-yahoo',
       feeRuleLabel: '実質 5%（税込）',
       feeNote: '税抜4.54%（四捨五入）＋消費税10%（切り捨て）',
-      feeTooltip: 'Yahoo!フリマ公式仕様により「販売価格 × 4.54%（四捨五入）」＋「消費税10%（切り捨て）」で計算するため、単純な「販売価格 × 5%」と1円前後差が出ることがあります。'
+      feeTooltip:
+        '「実質5%」は税抜4.54%×消費税1.1の近似値です。\n公式仕様では「販売価格×4.54%（四捨五入）」＋「消費税10%（切り捨て）」で計算するため、単純な5%と1円前後差が出ることがあります。'
     })
   });
 
   const PLATFORM_ORDER = Object.freeze(['mercari', 'rakuma', 'yahoo']);
 
   const RAKUMA_TIERS = Object.freeze([
-    Object.freeze({ rate: 10, label: '10%', condition: '初期・基準未満' }),
-    Object.freeze({ rate: 9, label: '9%', condition: '4回以上かつ5,000円以上' }),
-    Object.freeze({ rate: 8, label: '8%', condition: '6回以上かつ10,000円以上' }),
-    Object.freeze({ rate: 7, label: '7%', condition: '8回以上かつ30,000円以上' }),
-    Object.freeze({ rate: 6, label: '6%', condition: '10回以上かつ50,000円以上' }),
-    Object.freeze({ rate: 4.5, label: '4.5%', condition: '10回以上かつ100,000円以上' })
+    Object.freeze({ rate: 10, label: '10%', shortCondition: '初期', condition: '初期（基準未満）' }),
+    Object.freeze({ rate: 9, label: '9%', shortCondition: '4回/5千円〜', condition: '4回以上かつ5,000円以上' }),
+    Object.freeze({ rate: 8, label: '8%', shortCondition: '6回/1万円〜', condition: '6回以上かつ10,000円以上' }),
+    Object.freeze({ rate: 7, label: '7%', shortCondition: '8回/3万円〜', condition: '8回以上かつ30,000円以上' }),
+    Object.freeze({ rate: 6, label: '6%', shortCondition: '10回/5万円〜', condition: '10回以上かつ50,000円以上' }),
+    Object.freeze({ rate: 4.5, label: '4.5%', shortCondition: '10回/10万円〜', condition: '10回以上かつ100,000円以上' })
   ]);
 
   // Synchronized with project/furima-shipping-calc/data/shipping-rates.js (verified 2026-12-03)
