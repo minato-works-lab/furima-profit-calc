@@ -119,7 +119,7 @@
   </header>
 
   <main class="container main-content">
-    <p class="tool-premise">メルカリ・楽天ラクマ（4.5〜10%）・Yahoo!フリマの手数料と送料から、手取り利益と必要売価を比較（端末内計算）</p>
+    <p class="tool-premise">3社の手数料と送料から手取りを比較（端末内計算）</p>
     <div class="workspace-grid">
       <!-- Input Panel -->
       <section class="input-card" aria-label="利益・売価の計算条件入力">
@@ -135,7 +135,10 @@
         <!-- Price / Target Profit -->
         <fieldset class="field-group">
           <div class="group-header">
-            <label id="amount-label" for="input-amount" class="group-label">販売予定価格（円）</label>
+            <span class="group-label-wrap">
+              <label id="amount-label" for="input-amount" class="group-label">販売予定価格（円）</label>
+              <span id="sample-input-badge" class="sample-badge">入力例</span>
+            </span>
             <button id="reset-btn" type="button" class="reset-btn">リセット</button>
           </div>
           <div class="amount-row">
@@ -157,7 +160,7 @@
         <!-- Secondary Options (Collapsed by default for Result-First viewport) -->
         <details id="advanced-options" class="advanced-options">
           <summary class="advanced-summary">
-            <span class="advanced-summary-title">詳細条件を調整</span>
+            <span class="advanced-summary-title">詳細条件</span>
             <span id="advanced-summary-meta" class="advanced-summary-meta">ネコポス・ラクマ10%・資材込</span>
           </summary>
           <div class="advanced-body">
@@ -262,7 +265,10 @@
           <div class="section-header-bar">
             <div class="section-heading-group">
               <h2 id="comparison-heading" class="section-heading" tabindex="-1">3大フリマ一括比較</h2>
-              <span id="comparison-order-note" class="section-order-note">手取りが多い順</span>
+              <div class="section-meta-line">
+                <span id="comparison-order-note" class="section-order-note">手取りが多い順</span>
+                <span class="section-verified-date">・手数料12/06・送料12/03確認</span>
+              </div>
             </div>
             <button id="copy-result-btn" type="button" class="copy-btn">結果をコピー</button>
           </div>
@@ -270,7 +276,7 @@
         </section>
 
         <details class="calc-basis-details">
-          <summary class="calc-basis-summary">計算ルール・端数処理を見る（2026/12/06 公式確認）</summary>
+          <summary class="calc-basis-summary">計算ルール・端数処理を見る（手数料 2026/12/06・送料 2026/12/03 確認）</summary>
           <div class="calc-basis">
             <ul class="calc-basis-list">
               <li><strong>メルカリ：</strong>販売価格 × 10%（1円未満切り捨て）</li>

@@ -170,6 +170,7 @@ function createDomSandbox(initialStorage = {}, initialSearch = '') {
     modeTabs.appendChild(b);
   }
   makeStaticEl('label', 'amount-label');
+  makeStaticEl('span', 'sample-input-badge', { hidden: false });
   makeStaticEl('button', 'step-minus-btn');
   makeStaticEl('input', 'input-amount', { value: '3000' });
   makeStaticEl('button', 'step-plus-btn');
@@ -282,8 +283,10 @@ function createDomSandbox(initialStorage = {}, initialSearch = '') {
     document: documentMock,
     storageMap,
     getClipboard: () => clipboardText,
-    triggerIntersection: (isIntersecting) => {
-      if (intersectionCb) intersectionCb([{ isIntersecting }]);
+    triggerIntersection: (isIntersecting, top = 100) => {
+      if (intersectionCb) {
+        intersectionCb([{ isIntersecting, boundingClientRect: { top } }]);
+      }
     }
   };
 }
@@ -393,32 +396,39 @@ test('UI integration: status slot, mode switch, Rakuma tiers, sticky bar, copy, 
 
   // Default: 3000 yen, Nekopos, Rakuma 10% -> Yahoo (149 fee + 210 ship = 359, profit 2641) wins
   // Status slot stays hidden/empty in normal valid profitable state
+  const sampleBadge = sb.document.getElementById('sample-input-badge');
+  assert.equal(sampleBadge.hidden, false);
   assert.equal(best.classList.contains('is-empty'), true);
   assert.equal(best.textContent, '');
   assert.equal(list.children.length, 3);
   assert.ok(list.children[0].textContent.includes('Yahoo!フリマ'));
   assert.ok(list.children[0].textContent.includes('2,641円'));
-  assert.ok(list.children[0].textContent.includes('メルカリ比 +151円'));
+  assert.ok(list.children[0].textContent.includes('メルカリより151円多い'));
+  assert.equal(list.children[2].querySelector('.compare-diff-line'), null);
   assert.ok(stickyBar.textContent.includes('Yahoo!フリマ'));
   assert.ok(stickyBar.textContent.includes('2,641円'));
   assert.ok(stickyBar.textContent.includes('2位：ラクマ 2,500円'));
-  assert.ok(stickyBar.textContent.includes('3社を比較 ↓'));
+  assert.ok(stickyBar.textContent.includes('比較を見る ↓'));
   assert.equal(orderNote.textContent, '手取りが多い順');
 
-  // IntersectionObserver toggles sticky bar visibility
-  sb.triggerIntersection(true);
+  // IntersectionObserver toggles sticky bar visibility and directional arrow
+  sb.triggerIntersection(true, 100);
   assert.equal(stickyBar.classList.contains('is-hidden'), true);
   assert.equal(stickyBar.getAttribute('aria-hidden'), 'true');
-  sb.triggerIntersection(false);
+  sb.triggerIntersection(false, -120);
   assert.equal(stickyBar.classList.contains('is-hidden'), false);
   assert.equal(stickyBar.getAttribute('aria-hidden'), 'false');
+  assert.ok(stickyBar.textContent.includes('比較を見る ↑'));
+  sb.triggerIntersection(false, 680);
+  assert.ok(stickyBar.textContent.includes('比較を見る ↓'));
 
-  // Switch Rakuma tier to 4.5% -> Rakuma (135 fee + 200 ship = 335, profit 2665) wins
+  // Switch Rakuma tier to 4.5% -> Rakuma (135 fee + 200 ship = 335, profit 2665) wins, hides sample badge
   const tier45 = sb.document
     .getElementById('rakuma-tiers')
     .querySelectorAll('.tier-btn')
     .find((b) => b.dataset.rate === '4.5');
   tier45.dispatchEvent({ type: 'click' });
+  assert.equal(sampleBadge.hidden, true);
   assert.ok(list.children[0].textContent.includes('楽天ラクマ'));
   assert.ok(list.children[0].textContent.includes('2,665円'));
   assert.ok(stickyBar.textContent.includes('楽天ラクマ'));
@@ -469,8 +479,9 @@ test('UI integration: status slot, mode switch, Rakuma tiers, sticky bar, copy, 
 });
 
 test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, suggest tap, deficit sticky bar', () => {
-  // 1. URL parameters override defaults & ignore invalid params
+  // 1. URL parameters override defaults, ignore invalid params, and hide sample badge on valid handoff
   const sbUrl = createDomSandbox({}, '?shipping=post_mini&price=4500&rakuma=6');
+  assert.equal(sbUrl.document.getElementById('sample-input-badge').hidden, true);
   assert.equal(sbUrl.document.getElementById('shipping-select').value, 'post_mini');
   assert.equal(sbUrl.document.getElementById('input-amount').value, '4,500');
   assert.equal(sbUrl.document.getElementById('input-cost').value, '');
@@ -528,15 +539,21 @@ test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, su
   const list = sb.document.getElementById('comparison-list');
   const yahooCard = list.children[0];
   const yahooTipBtn = list.querySelectorAll('.tooltip-badge')[0];
+  assert.equal(yahooTipBtn.textContent, '手数料の端数計算');
   const yahooCollapse = list.querySelectorAll('.yahoo-tooltip-collapse')[0];
   assert.equal(yahooTipBtn.getAttribute('aria-expanded'), 'false');
   assert.equal(yahooCollapse.classList.contains('is-open'), false);
   assert.equal(yahooCollapse.getAttribute('aria-hidden'), 'true');
   const mainMetricIdx = yahooCard.children.findIndex((c) => c.classList.contains('compare-main-metric'));
+  const diffLineEl = yahooCard.querySelector('.compare-diff-line');
+  const diffLineIdx = yahooCard.children.indexOf(diffLineEl);
   const feeMetaEl = list.querySelectorAll('.compare-fee-rule')[0];
   const feeMetaIdx = yahooCard.children.indexOf(feeMetaEl);
   const noteIdx = yahooCard.children.indexOf(yahooCollapse);
-  assert.ok(mainMetricIdx >= 0 && feeMetaIdx > mainMetricIdx && noteIdx > feeMetaIdx, 'Yahoo fee meta and note must render below main metric');
+  assert.ok(
+    mainMetricIdx >= 0 && diffLineIdx > mainMetricIdx && feeMetaIdx > diffLineIdx && noteIdx > feeMetaIdx,
+    'Card elements must order: main metric -> diff line -> fee meta -> Yahoo note'
+  );
   yahooTipBtn.dispatchEvent({ type: 'click' });
   assert.equal(yahooTipBtn.getAttribute('aria-expanded'), 'true');
   assert.equal(yahooCollapse.classList.contains('is-open'), true);
@@ -548,22 +565,21 @@ test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, su
   assert.equal(hypoRows.length, 1);
   assert.ok(hypoRows[0].textContent.includes('10%値下げ時'));
 
-  // 4b. Opening advanced options forces sticky bar visible & toggles is-advanced-open runner-up class
+  // 4b. Sticky bar stays hidden whenever 1st card is visible, even if advanced options is open
   const advOptions = sb.document.getElementById('advanced-options');
   const closeAdvBtn = sb.document.getElementById('close-advanced-btn');
   const stickyBar = sb.document.getElementById('mobile-sticky-bar');
-  sb.triggerIntersection(true);
+  sb.triggerIntersection(true, 100);
   assert.equal(stickyBar.classList.contains('is-hidden'), true);
-  assert.equal(stickyBar.classList.contains('is-advanced-open'), false);
   advOptions.open = true;
   advOptions.dispatchEvent({ type: 'toggle' });
+  assert.equal(stickyBar.classList.contains('is-hidden'), true);
+  sb.triggerIntersection(false, 700);
   assert.equal(stickyBar.classList.contains('is-hidden'), false);
-  assert.equal(stickyBar.classList.contains('is-advanced-open'), true);
   assert.equal(stickyBar.getAttribute('aria-hidden'), 'false');
+  assert.ok(stickyBar.textContent.includes('2位：ラクマ 70円'));
   closeAdvBtn.dispatchEvent({ type: 'click' });
   assert.equal(advOptions.open, false);
-  assert.equal(stickyBar.classList.contains('is-hidden'), true);
-  assert.equal(stickyBar.classList.contains('is-advanced-open'), false);
 
   // 5. Results remain sorted best-first with dynamic order note
   amtInput.value = '3,000';
@@ -591,9 +607,9 @@ test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, su
   assert.equal(best.classList.contains('is-empty'), false);
   assert.ok(best.textContent.includes('3社とも赤字です'));
   assert.ok(best.textContent.includes('5,483円以上で出品すると黒字になります'));
-  const deficitDiff = list.children[0].querySelector('.compare-diff-inline');
-  assert.ok(deficitDiff && deficitDiff.classList.contains('is-deficit-diff'));
-  assert.equal(deficitDiff.textContent, '損失 151円少');
+  const deficitDiff = list.children[0].querySelector('.compare-diff-line');
+  assert.ok(deficitDiff && deficitDiff.classList.contains('is-neutral-diff'));
+  assert.equal(deficitDiff.textContent, 'メルカリより損失が151円少ない');
   assert.equal(stickyBar.classList.contains('is-deficit'), true);
   assert.ok(stickyBar.textContent.includes('赤字（最少損失）'));
   assert.ok(stickyBar.textContent.includes('2位：ラクマ -2,500円'));
@@ -605,4 +621,12 @@ test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, su
   assert.ok(Number(amtInput.value.replace(/,/g, '')) > 5000);
   assert.equal(best.classList.contains('is-empty'), true);
   assert.equal(stickyBar.classList.contains('is-deficit'), false);
+
+  // 8. Tie case shows メルカリと同額 and reset restores sample badge
+  const sbTie = createDomSandbox({}, '?shipping=custom&customShipping=0&price=3000&rakuma=10');
+  const tieDiffs = sbTie.document.getElementById('comparison-list').querySelectorAll('.compare-diff-line');
+  assert.ok(tieDiffs.some((el) => el.textContent === 'メルカリと同額' && el.classList.contains('is-neutral-diff')));
+  assert.equal(sbTie.document.getElementById('sample-input-badge').hidden, true);
+  sbTie.document.getElementById('reset-btn').dispatchEvent({ type: 'click' });
+  assert.equal(sbTie.document.getElementById('sample-input-badge').hidden, false);
 });

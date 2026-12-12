@@ -400,6 +400,7 @@
   function boot() {
     const saved = loadSavedPreferences();
     const urlOverrides = loadUrlOverrides();
+    const hasUrlOverrides = Object.keys(urlOverrides).length > 0;
     const state = {
       mode: saved ? saved.mode : DATA.DEFAULTS.mode,
       price: saved ? saved.price : DATA.DEFAULTS.price,
@@ -413,9 +414,11 @@
       savePrefs: saved ? true : false,
       ...urlOverrides
     };
+    let isSampleValue = !saved && !hasUrlOverrides;
 
     const elModeTabs = document.getElementById('mode-tabs');
     const elAmountLabel = document.getElementById('amount-label');
+    const elSampleBadge = document.getElementById('sample-input-badge');
     const elInputAmount = document.getElementById('input-amount');
     const elStepMinusBtn = document.getElementById('step-minus-btn');
     const elStepPlusBtn = document.getElementById('step-plus-btn');
@@ -454,11 +457,25 @@
 
     let lastCopyText = '';
     let toastTimer = null;
-    let isComparisonVisible = false;
-    let isAdvancedOpen = Boolean(elAdvancedOptions && elAdvancedOptions.open);
+    let firstCardVisible = false;
+    let firstCardAboveViewport = false;
+    let firstCardObserver = null;
 
     function shouldShowStickyBar() {
-      return isAdvancedOpen || !isComparisonVisible;
+      return !firstCardVisible;
+    }
+
+    function syncSampleBadge() {
+      if (elSampleBadge) {
+        elSampleBadge.hidden = !isSampleValue;
+      }
+    }
+
+    function markUserEdited() {
+      if (isSampleValue) {
+        isSampleValue = false;
+        syncSampleBadge();
+      }
     }
 
     function showToast(msg) {
@@ -571,6 +588,7 @@
     }
 
     function applyBreakEvenPrice(price) {
+      markUserEdited();
       state.mode = 'forward';
       state.price = price;
       syncInputsFromState();
@@ -592,13 +610,60 @@
     function applyStickyBarVisibility(visible) {
       if (!elMobileStickyBar) return;
       elMobileStickyBar.classList.toggle('is-hidden', !visible);
-      elMobileStickyBar.classList.toggle('is-advanced-open', isAdvancedOpen);
       elMobileStickyBar.setAttribute('aria-hidden', String(!visible));
       const btn = elMobileStickyBar.querySelector
         ? elMobileStickyBar.querySelector('.sticky-bar-btn')
         : null;
       if (btn) {
         btn.tabIndex = visible ? 0 : -1;
+      }
+    }
+
+    function updateStickyArrowButton() {
+      if (!elMobileStickyBar || !elMobileStickyBar.querySelector) return;
+      const btn = elMobileStickyBar.querySelector('.sticky-bar-btn');
+      if (btn) {
+        btn.textContent = firstCardAboveViewport ? '比較を見る ↑' : '比較を見る ↓';
+      }
+    }
+
+    function clearFirstCardObserver() {
+      if (firstCardObserver) {
+        firstCardObserver.disconnect();
+      }
+      firstCardVisible = false;
+      firstCardAboveViewport = false;
+    }
+
+    function observeFirstCard() {
+      if (!elMobileStickyBar || typeof global.IntersectionObserver !== 'function') return;
+      if (!firstCardObserver) {
+        firstCardObserver = new global.IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              firstCardVisible = Boolean(entry.isIntersecting);
+              firstCardAboveViewport =
+                !entry.isIntersecting &&
+                Boolean(entry.boundingClientRect && entry.boundingClientRect.top < 0);
+              applyStickyBarVisibility(shouldShowStickyBar());
+              updateStickyArrowButton();
+            }
+          },
+          { threshold: 0.05 }
+        );
+      } else {
+        firstCardObserver.disconnect();
+      }
+      const bestCard =
+        elComparisonList && elComparisonList.querySelector
+          ? elComparisonList.querySelector('.is-best')
+          : null;
+      if (bestCard) {
+        firstCardObserver.observe(bestCard);
+      } else {
+        firstCardVisible = false;
+        firstCardAboveViewport = false;
+        applyStickyBarVisibility(shouldShowStickyBar());
       }
     }
 
@@ -646,7 +711,7 @@
 
       const jumpBtn = createEl('button', {
         className: 'sticky-bar-btn',
-        text: '3社を比較 ↓',
+        text: firstCardAboveViewport ? '比較を見る ↑' : '比較を見る ↓',
         attrs: { type: 'button' }
       });
       jumpBtn.addEventListener('click', () => {
@@ -696,6 +761,7 @@
     }
 
     function renderAlert(title, desc) {
+      clearFirstCardObserver();
       clearChildren(elComparisonList);
       lastCopyText = '';
       if (elCopyBtn) elCopyBtn.disabled = true;
@@ -884,7 +950,7 @@
       if (elCopyBtn) elCopyBtn.disabled = false;
     }
 
-    function appendPlatformCardHeader(card, pid, badgeText, extraDiffText, isDeficitDiff = false) {
+    function appendPlatformCardHeader(card, pid, badgeText) {
       const pInfo = DATA.PLATFORMS[pid];
       const header = createEl('div', { className: 'compare-card-header' });
       const titleGroup = createEl('div', { className: 'compare-title-group' });
@@ -896,14 +962,6 @@
       titleGroup.appendChild(
         createEl('span', { className: `platform-name-tag ${pInfo.badgeClass}`, text: pInfo.name })
       );
-      if (extraDiffText) {
-        titleGroup.appendChild(
-          createEl('span', {
-            className: `compare-diff-inline${isDeficitDiff ? ' is-deficit-diff' : ''}`,
-            text: extraDiffText
-          })
-        );
-      }
 
       header.appendChild(titleGroup);
 
@@ -917,7 +975,7 @@
         const noteId = `fee-note-${pid}`;
         const tipBtn = createEl('button', {
           className: 'tooltip-badge',
-          text: '1円差の理由',
+          text: '手数料の端数計算',
           attrs: {
             type: 'button',
             'aria-expanded': 'false',
@@ -961,29 +1019,54 @@
       return wrap;
     }
 
+    function formatForwardDiff(r, mercariProfit) {
+      if (r.platform === 'mercari') return null;
+      const diff = r.profit - mercariProfit;
+      if (diff === 0) {
+        return { text: 'メルカリと同額', isNeutral: true };
+      }
+      const absText = formatYen(Math.abs(diff));
+      if (r.profit >= 0 && mercariProfit >= 0) {
+        return diff > 0
+          ? { text: `メルカリより${absText}多い`, isNeutral: false }
+          : { text: `メルカリより${absText}少ない`, isNeutral: true };
+      }
+      if (r.profit < 0 && mercariProfit < 0) {
+        return diff > 0
+          ? { text: `メルカリより損失が${absText}少ない`, isNeutral: true }
+          : { text: `メルカリより損失が${absText}多い`, isNeutral: true };
+      }
+      return diff > 0
+        ? { text: `メルカリより手取りが${absText}多い`, isNeutral: r.profit < 0 }
+        : { text: `メルカリより手取りが${absText}少ない`, isNeutral: true };
+    }
+
+    function formatReverseDiff(r, mercariRequiredPrice) {
+      if (r.platform === 'mercari' || r.requiredPrice === null || mercariRequiredPrice === null) {
+        return null;
+      }
+      const diff = mercariRequiredPrice - r.requiredPrice;
+      if (diff === 0) {
+        return { text: 'メルカリと同額', isNeutral: true };
+      }
+      const absText = formatYen(Math.abs(diff));
+      return diff > 0
+        ? { text: `メルカリより${absText}安く出品可`, isNeutral: false }
+        : { text: `メルカリより${absText}高い`, isNeutral: true };
+    }
+
     function renderForwardCards(results, bestPlatform, mercariProfit) {
       clearChildren(elComparisonList);
 
       for (const r of results) {
         const isBest = r.platform === bestPlatform;
-        const diff = r.profit - mercariProfit;
-        const isDeficitCard = r.profit < 0;
-        let diffText = null;
-        if (r.platform !== 'mercari' && diff > 0) {
-          diffText = isDeficitCard ? `損失 ${formatYen(diff)}少` : `メルカリ比 +${formatYen(diff)}`;
-        }
+        const diffObj = formatForwardDiff(r, mercariProfit);
         const badgeText = isBest ? (r.profit >= 0 ? '最高手取り' : '最少損失') : null;
 
         const card = createEl('article', {
           className: `compare-card ${isBest ? 'is-best' : ''}`
         });
-        const { feeMeta, noteEl } = appendPlatformCardHeader(
-          card,
-          r.platform,
-          badgeText,
-          diffText,
-          isDeficitCard
-        );
+        const { feeMeta, noteEl } = appendPlatformCardHeader(card, r.platform, badgeText);
 
         const mainRow = createEl('div', { className: 'compare-main-metric' });
         mainRow.appendChild(
@@ -999,6 +1082,16 @@
         valueWrap.appendChild(createMarginDisplay(r.margin));
         mainRow.appendChild(valueWrap);
         card.appendChild(mainRow);
+
+        if (diffObj) {
+          card.appendChild(
+            createEl('div', {
+              className: `compare-diff-line${diffObj.isNeutral ? ' is-neutral-diff' : ''}`,
+              text: diffObj.text
+            })
+          );
+        }
+
         card.appendChild(feeMeta);
 
         if (noteEl) {
@@ -1062,6 +1155,8 @@
 
         elComparisonList.appendChild(card);
       }
+
+      observeFirstCard();
     }
 
     function renderReverseCards(results, bestPlatform, mercariRequiredPrice) {
@@ -1069,18 +1164,13 @@
 
       for (const r of results) {
         const isBest = r.platform === bestPlatform;
-        const diff =
-          mercariRequiredPrice !== null && r.requiredPrice !== null
-            ? mercariRequiredPrice - r.requiredPrice
-            : 0;
-        const diffText =
-          r.platform !== 'mercari' && diff > 0 ? `メルカリ比 -${formatYen(diff)}` : null;
+        const diffObj = formatReverseDiff(r, mercariRequiredPrice);
         const badgeText = isBest ? '最安出品' : null;
 
         const card = createEl('article', {
           className: `compare-card ${isBest ? 'is-best' : ''}`
         });
-        const { feeMeta, noteEl } = appendPlatformCardHeader(card, r.platform, badgeText, diffText);
+        const { feeMeta, noteEl } = appendPlatformCardHeader(card, r.platform, badgeText);
 
         const mainRow = createEl('div', { className: 'compare-main-metric' });
         mainRow.appendChild(
@@ -1098,6 +1188,16 @@
         }
         mainRow.appendChild(valueWrap);
         card.appendChild(mainRow);
+
+        if (diffObj) {
+          card.appendChild(
+            createEl('div', {
+              className: `compare-diff-line${diffObj.isNeutral ? ' is-neutral-diff' : ''}`,
+              text: diffObj.text
+            })
+          );
+        }
+
         card.appendChild(feeMeta);
 
         if (noteEl) {
@@ -1149,6 +1249,7 @@
                 attrs: { type: 'button' }
               });
               btn.addEventListener('click', () => {
+                markUserEdited();
                 state.mode = 'forward';
                 state.price = s.price;
                 syncInputsFromState();
@@ -1165,6 +1266,8 @@
 
         elComparisonList.appendChild(card);
       }
+
+      observeFirstCard();
     }
 
     // --- Event Listeners ---
@@ -1211,6 +1314,7 @@
     });
 
     function stepAmount(delta) {
+      markUserEdited();
       const minVal = state.mode === 'forward' ? DATA.MIN_LISTING_PRICE : 0;
       const fallbackVal = state.mode === 'forward' ? DATA.DEFAULTS.price : DATA.DEFAULTS.targetProfit;
       const raw = state.mode === 'forward' ? state.price : state.targetProfit;
@@ -1236,6 +1340,7 @@
     elModeTabs.addEventListener('click', (e) => {
       const btn = e.target.closest('.mode-btn');
       if (!btn || !ALLOWED_MODES.has(btn.dataset.mode)) return;
+      markUserEdited();
       state.mode = btn.dataset.mode;
       syncInputsFromState();
       persistPreferences();
@@ -1243,6 +1348,7 @@
     });
 
     elInputAmount.addEventListener('input', (e) => {
+      markUserEdited();
       const normalized = normalizeUserIntInput(e.target.value);
       if (state.mode === 'forward') {
         state.price = normalized;
@@ -1262,6 +1368,7 @@
       if (!btn) return;
       const val = Number(btn.dataset.amount);
       if (!DATA.QUICK_AMOUNTS.includes(val)) return;
+      markUserEdited();
       if (state.mode === 'forward') {
         state.price = val;
       } else {
@@ -1275,6 +1382,7 @@
     elShippingSelect.addEventListener('change', (e) => {
       const val = e.target.value;
       if (!Object.prototype.hasOwnProperty.call(PRESET_MAP, val)) return;
+      markUserEdited();
       state.shippingId = val;
       syncInputsFromState();
       persistPreferences();
@@ -1282,18 +1390,21 @@
     });
 
     elInputCustomShipping.addEventListener('input', (e) => {
+      markUserEdited();
       state.customShipping = normalizeUserIntInput(e.target.value);
       persistPreferences();
       render();
     });
 
     elInputCost.addEventListener('input', (e) => {
+      markUserEdited();
       state.cost = normalizeUserIntInput(e.target.value);
       persistPreferences();
       render();
     });
 
     elInputExtraPacking.addEventListener('input', (e) => {
+      markUserEdited();
       state.extraPacking = normalizeUserIntInput(e.target.value);
       persistPreferences();
       render();
@@ -1304,6 +1415,7 @@
       if (!btn) return;
       const rate = Number(btn.dataset.rate);
       if (!ALLOWED_RAKUMA_RATES.has(rate)) return;
+      markUserEdited();
       state.rakumaRate = rate;
       syncInputsFromState();
       persistPreferences();
@@ -1311,6 +1423,7 @@
     });
 
     elIncludeBox.addEventListener('change', (e) => {
+      markUserEdited();
       state.includeBox = Boolean(e.target.checked);
       persistPreferences();
       render();
@@ -1325,6 +1438,8 @@
     elResetBtn.addEventListener('click', () => {
       const keepSave = state.savePrefs;
       Object.assign(state, DATA.DEFAULTS, { savePrefs: keepSave });
+      isSampleValue = true;
+      syncSampleBadge();
       syncInputsFromState();
       persistPreferences();
       render();
@@ -1367,18 +1482,9 @@
       });
     });
 
-    if (elAdvancedOptions) {
-      elAdvancedOptions.addEventListener('toggle', () => {
-        isAdvancedOpen = Boolean(elAdvancedOptions.open);
-        applyStickyBarVisibility(shouldShowStickyBar());
-      });
-    }
-
     if (elCloseAdvancedBtn && elAdvancedOptions) {
       elCloseAdvancedBtn.addEventListener('click', () => {
         elAdvancedOptions.open = false;
-        isAdvancedOpen = false;
-        applyStickyBarVisibility(shouldShowStickyBar());
         const summaryEl = elAdvancedOptions.querySelector
           ? elAdvancedOptions.querySelector('.advanced-summary')
           : null;
@@ -1388,21 +1494,8 @@
       });
     }
 
-    if (elMobileStickyBar && typeof global.IntersectionObserver === 'function') {
-      const observeTarget = elComparisonSection || elComparisonList;
-      const observer = new global.IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            isComparisonVisible = Boolean(entry.isIntersecting);
-            applyStickyBarVisibility(shouldShowStickyBar());
-          }
-        },
-        { threshold: 0.05 }
-      );
-      observer.observe(observeTarget);
-    }
-
     populateShippingSelect();
+    syncSampleBadge();
     syncInputsFromState();
     render();
   }
