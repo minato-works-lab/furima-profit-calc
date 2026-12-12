@@ -422,17 +422,24 @@ test('UI integration: status slot, mode switch, Rakuma tiers, sticky bar, copy, 
   sb.triggerIntersection(false, 680);
   assert.ok(stickyBar.textContent.includes('比較を見る ↓'));
 
-  // Switch Rakuma tier to 4.5% -> Rakuma (135 fee + 200 ship = 335, profit 2665) wins, hides sample badge
+  // Switch Rakuma tier to 4.5% -> Rakuma (135 fee + 200 ship = 335, profit 2665) wins; sample badge stays visible until price changes
   const tier45 = sb.document
     .getElementById('rakuma-tiers')
     .querySelectorAll('.tier-btn')
     .find((b) => b.dataset.rate === '4.5');
   tier45.dispatchEvent({ type: 'click' });
-  assert.equal(sampleBadge.hidden, true);
+  assert.equal(sampleBadge.hidden, false);
   assert.ok(list.children[0].textContent.includes('楽天ラクマ'));
   assert.ok(list.children[0].textContent.includes('2,665円'));
   assert.ok(stickyBar.textContent.includes('楽天ラクマ'));
   assert.ok(stickyBar.textContent.includes('2,665円'));
+
+  // Price adjustment hides sample badge
+  sb.document.getElementById('step-plus-btn').dispatchEvent({ type: 'click' });
+  assert.equal(sampleBadge.hidden, true);
+  sb.document.getElementById('reset-btn').dispatchEvent({ type: 'click' });
+  assert.equal(sampleBadge.hidden, false);
+  tier45.dispatchEvent({ type: 'click' });
 
   // Switch to reverse mode
   const revBtn = sb.document
@@ -500,6 +507,8 @@ test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, su
   assert.ok(boxOffText.includes('160円'));
 
   const sbBoxOn = createDomSandbox({}, '?shipping=post_mini&box=1');
+  assert.equal(sbBoxOn.document.getElementById('sample-input-badge').hidden, false);
+  assert.equal(sbBoxOn.document.getElementById('advanced-summary-meta').textContent, 'ポストmini・ラクマ10%・資材込');
   assert.equal(sbBoxOn.document.getElementById('opt-include-box').checked, true);
   const boxOnText = sbBoxOn.document.getElementById('comparison-list').children[0].textContent;
   assert.ok(boxOnText.includes('送料（資材込）'));
@@ -616,17 +625,27 @@ test('UX improvements: URL params, comma & IME input, steppers, Yahoo toggle, su
   assert.equal(stickyBar.textContent.includes('最高手取り'), false);
 
   const recoveryBtn = best.querySelectorAll('.recovery-btn')[0];
-  assert.ok(recoveryBtn, 'Deficit recovery button should render when profit < 0');
+  assert.ok(recoveryBtn, 'Deficit recovery button should render in top warning slot when all 3 are in deficit');
+  assert.equal(list.querySelectorAll('.recovery-btn').length, 0, 'Duplicate per-card recovery buttons should be hidden when all 3 are in deficit');
   recoveryBtn.dispatchEvent({ type: 'click' });
   assert.ok(Number(amtInput.value.replace(/,/g, '')) > 5000);
   assert.equal(best.classList.contains('is-empty'), true);
   assert.equal(stickyBar.classList.contains('is-deficit'), false);
 
-  // 8. Tie case shows メルカリと同額 and reset restores sample badge
+  // 8. 1st-place tie awards 同額最高手取り to all tied cards + sticky bar tie label; custom tie shows メルカリと同額
+  const sbTieBest = createDomSandbox({}, '?shipping=nekopos&price=330&rakuma=8');
+  const tieBestCards = sbTieBest.document.getElementById('comparison-list').querySelectorAll('.is-best');
+  assert.equal(tieBestCards.length, 2);
+  assert.ok(tieBestCards[0].textContent.includes('同額最高手取り'));
+  assert.ok(tieBestCards[1].textContent.includes('同額最高手取り'));
+  const tieSticky = sbTieBest.document.getElementById('mobile-sticky-bar');
+  assert.ok(tieSticky.textContent.includes('同額最高手取り（2社）'));
+  assert.ok(tieSticky.textContent.includes('同額：'));
+  assert.equal(sbTieBest.document.getElementById('sample-input-badge').hidden, true);
+  sbTieBest.document.getElementById('reset-btn').dispatchEvent({ type: 'click' });
+  assert.equal(sbTieBest.document.getElementById('sample-input-badge').hidden, false);
+
   const sbTie = createDomSandbox({}, '?shipping=custom&customShipping=0&price=3000&rakuma=10');
   const tieDiffs = sbTie.document.getElementById('comparison-list').querySelectorAll('.compare-diff-line');
   assert.ok(tieDiffs.some((el) => el.textContent === 'メルカリと同額' && el.classList.contains('is-neutral-diff')));
-  assert.equal(sbTie.document.getElementById('sample-input-badge').hidden, true);
-  sbTie.document.getElementById('reset-btn').dispatchEvent({ type: 'click' });
-  assert.equal(sbTie.document.getElementById('sample-input-badge').hidden, false);
 });
