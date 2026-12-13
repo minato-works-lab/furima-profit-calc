@@ -54,6 +54,19 @@
     return `${Math.trunc(num).toLocaleString('ja-JP')}円`;
   }
 
+  function normalizeUserIntInput(raw) {
+    if (raw === null || raw === undefined) return '';
+    return String(raw)
+      .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+      .replace(/[，,\s]/g, '');
+  }
+
+  function formatCommaNumber(raw) {
+    const normalized = normalizeUserIntInput(raw);
+    const num = parseStrictInt(normalized);
+    return num !== null && num >= 0 ? num.toLocaleString('ja-JP') : String(raw ?? '');
+  }
+
   // --- Core Calculation Engine ---
 
   function calcFee(platform, price, rakumaRate) {
@@ -387,6 +400,9 @@
   function boot() {
     const saved = loadSavedPreferences();
     const urlOverrides = loadUrlOverrides();
+    const hasAmountUrlOverride =
+      Object.prototype.hasOwnProperty.call(urlOverrides, 'price') ||
+      Object.prototype.hasOwnProperty.call(urlOverrides, 'targetProfit');
     const state = {
       mode: saved ? saved.mode : DATA.DEFAULTS.mode,
       price: saved ? saved.price : DATA.DEFAULTS.price,
@@ -397,13 +413,25 @@
       extraPacking: saved ? saved.extraPacking : DATA.DEFAULTS.extraPacking,
       rakumaRate: saved ? saved.rakumaRate : DATA.DEFAULTS.rakumaRate,
       includeBox: saved ? saved.includeBox : DATA.DEFAULTS.includeBox,
-      sortByBest: saved ? saved.sortByBest : true,
       savePrefs: saved ? true : false,
       ...urlOverrides
+    };
+    let isSampleValue = !saved && !hasAmountUrlOverride;
+    const SUMMARY_SHIPPING_LABELS = {
+      post_mini: 'ポストmini',
+      nekopos: 'ネコポス',
+      post_seal: 'ポストシール',
+      yuplus: 'ゆうパケット+',
+      compact: 'コンパクト',
+      tak60: '宅急便60',
+      tak80: '宅急便80',
+      tak100: '宅急便100',
+      custom: '任意送料'
     };
 
     const elModeTabs = document.getElementById('mode-tabs');
     const elAmountLabel = document.getElementById('amount-label');
+    const elSampleBadge = document.getElementById('sample-input-badge');
     const elInputAmount = document.getElementById('input-amount');
     const elStepMinusBtn = document.getElementById('step-minus-btn');
     const elStepPlusBtn = document.getElementById('step-plus-btn');
@@ -419,9 +447,14 @@
     const elIncludeBox = document.getElementById('opt-include-box');
     const elSavePrefs = document.getElementById('opt-save-prefs');
     const elBestContainer = document.getElementById('best-result-container');
+    const elComparisonSection = document.getElementById('comparison-section');
+    const elComparisonHeading = document.getElementById('comparison-heading');
+    const elComparisonOrderNote = document.getElementById('comparison-order-note');
     const elComparisonList = document.getElementById('comparison-list');
-    const elSortOrderBtn = document.getElementById('sort-order-btn');
     const elCopyBtn = document.getElementById('copy-result-btn');
+    const elAdvancedOptions = document.getElementById('advanced-options');
+    const elCloseAdvancedBtn = document.getElementById('close-advanced-btn');
+    const elAdvancedSummaryMeta = document.getElementById('advanced-summary-meta');
     const elMobileStickyBar = document.getElementById('mobile-sticky-bar');
     const elToast = document.getElementById('toast');
 
@@ -437,6 +470,26 @@
 
     let lastCopyText = '';
     let toastTimer = null;
+    let firstCardVisible = false;
+    let firstCardAboveViewport = false;
+    let firstCardObserver = null;
+
+    function shouldShowStickyBar() {
+      return !firstCardVisible;
+    }
+
+    function syncSampleBadge() {
+      if (elSampleBadge) {
+        elSampleBadge.hidden = !isSampleValue;
+      }
+    }
+
+    function markUserEdited() {
+      if (isSampleValue) {
+        isSampleValue = false;
+        syncSampleBadge();
+      }
+    }
 
     function showToast(msg) {
       if (!elToast) return;
@@ -458,15 +511,21 @@
         JSON.stringify({
           savePrefs: true,
           mode: state.mode,
-          price: validatePrice(state.price, DATA.MIN_LISTING_PRICE, DATA.MAX_PRICE) ?? DATA.DEFAULTS.price,
-          targetProfit: validatePrice(state.targetProfit, 0, DATA.MAX_PRICE) ?? DATA.DEFAULTS.targetProfit,
+          price:
+            validatePrice(normalizeUserIntInput(state.price), DATA.MIN_LISTING_PRICE, DATA.MAX_PRICE) ??
+            DATA.DEFAULTS.price,
+          targetProfit:
+            validatePrice(normalizeUserIntInput(state.targetProfit), 0, DATA.MAX_PRICE) ??
+            DATA.DEFAULTS.targetProfit,
           shippingId: state.shippingId,
-          customShipping: validateNonNegativeInt(state.customShipping, DATA.MAX_PRICE) ?? DATA.DEFAULTS.customShipping,
-          cost: validateNonNegativeInt(state.cost, DATA.MAX_PRICE) ?? 0,
-          extraPacking: validateNonNegativeInt(state.extraPacking, DATA.MAX_PRICE) ?? 0,
+          customShipping:
+            validateNonNegativeInt(normalizeUserIntInput(state.customShipping), DATA.MAX_PRICE) ??
+            DATA.DEFAULTS.customShipping,
+          cost: validateNonNegativeInt(normalizeUserIntInput(state.cost), DATA.MAX_PRICE) ?? 0,
+          extraPacking:
+            validateNonNegativeInt(normalizeUserIntInput(state.extraPacking), DATA.MAX_PRICE) ?? 0,
           rakumaRate: state.rakumaRate,
-          includeBox: Boolean(state.includeBox),
-          sortByBest: Boolean(state.sortByBest)
+          includeBox: Boolean(state.includeBox)
         })
       );
     }
@@ -497,13 +556,20 @@
         btn.setAttribute('aria-pressed', String(isActive));
       });
 
+      const amountTitle = state.mode === 'forward' ? '販売予定価格（円）' : '目標手取り利益（円）';
       if (elAmountLabel) {
-        elAmountLabel.textContent =
-          state.mode === 'forward' ? '販売予定価格（円）' : '目標手取り利益（円）';
+        elAmountLabel.textContent = amountTitle;
       }
-      elInputAmount.min = state.mode === 'forward' ? String(DATA.MIN_LISTING_PRICE) : '0';
-      elInputAmount.value =
-        state.mode === 'forward' ? String(state.price) : String(state.targetProfit);
+      elInputAmount.setAttribute('aria-label', amountTitle);
+      const rawAmount = state.mode === 'forward' ? state.price : state.targetProfit;
+      if (document.activeElement !== elInputAmount) {
+        elInputAmount.value = formatCommaNumber(rawAmount);
+      }
+
+      if (elComparisonOrderNote) {
+        elComparisonOrderNote.textContent =
+          state.mode === 'forward' ? '手取りが多い順' : '出品価格が安い順';
+      }
 
       elShippingSelect.value = state.shippingId;
       const isCustom = state.shippingId === 'custom';
@@ -514,11 +580,6 @@
 
       elIncludeBox.checked = Boolean(state.includeBox);
       elSavePrefs.checked = Boolean(state.savePrefs);
-
-      if (elSortOrderBtn) {
-        elSortOrderBtn.textContent = state.sortByBest ? 'お得順' : '固定順';
-        elSortOrderBtn.setAttribute('aria-pressed', String(state.sortByBest));
-      }
 
       elRakumaTiers.querySelectorAll('.tier-btn').forEach((btn) => {
         const rate = Number(btn.dataset.rate);
@@ -532,14 +593,15 @@
         elRakumaCondition.textContent = `選択中の条件：${activeTier.condition}`;
       }
 
-      const currentVal = state.mode === 'forward' ? state.price : state.targetProfit;
+      const currentNum = parseStrictInt(normalizeUserIntInput(rawAmount));
       elQuickAmounts.querySelectorAll('.quick-btn').forEach((btn) => {
         const val = Number(btn.dataset.amount);
-        btn.setAttribute('aria-pressed', String(Number(currentVal) === val));
+        btn.setAttribute('aria-pressed', String(currentNum === val));
       });
     }
 
     function applyBreakEvenPrice(price) {
+      markUserEdited();
       state.mode = 'forward';
       state.price = price;
       syncInputsFromState();
@@ -548,23 +610,100 @@
       showToast(`損益分岐点（${formatYen(price)}）を販売価格にセットしました`);
     }
 
+    function getShortPlatformName(pid) {
+      return (
+        {
+          mercari: 'メルカリ',
+          rakuma: 'ラクマ',
+          yahoo: 'Yahoo!'
+        }[pid] || DATA.PLATFORMS[pid].name
+      );
+    }
+
+    function applyStickyBarVisibility(visible) {
+      if (!elMobileStickyBar) return;
+      elMobileStickyBar.classList.toggle('is-hidden', !visible);
+      elMobileStickyBar.setAttribute('aria-hidden', String(!visible));
+      const btn = elMobileStickyBar.querySelector
+        ? elMobileStickyBar.querySelector('.sticky-bar-btn')
+        : null;
+      if (btn) {
+        btn.tabIndex = visible ? 0 : -1;
+      }
+    }
+
+    function updateStickyArrowButton() {
+      if (!elMobileStickyBar || !elMobileStickyBar.querySelector) return;
+      const btn = elMobileStickyBar.querySelector('.sticky-bar-btn');
+      if (btn) {
+        btn.textContent = firstCardAboveViewport ? '比較を見る ↑' : '比較を見る ↓';
+      }
+    }
+
+    function clearFirstCardObserver() {
+      if (firstCardObserver) {
+        firstCardObserver.disconnect();
+      }
+      firstCardVisible = false;
+      firstCardAboveViewport = false;
+    }
+
+    function observeFirstCard() {
+      if (!elMobileStickyBar || typeof global.IntersectionObserver !== 'function') return;
+      if (!firstCardObserver) {
+        firstCardObserver = new global.IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              firstCardVisible = Boolean(entry.isIntersecting);
+              firstCardAboveViewport =
+                !entry.isIntersecting &&
+                Boolean(entry.boundingClientRect && entry.boundingClientRect.top < 0);
+              applyStickyBarVisibility(shouldShowStickyBar());
+              updateStickyArrowButton();
+            }
+          },
+          { threshold: 0.05 }
+        );
+      } else {
+        firstCardObserver.disconnect();
+      }
+      const bestCard =
+        elComparisonList && elComparisonList.querySelector
+          ? elComparisonList.querySelector('.is-best')
+          : null;
+      if (bestCard) {
+        firstCardObserver.observe(bestCard);
+      } else {
+        firstCardVisible = false;
+        firstCardAboveViewport = false;
+        applyStickyBarVisibility(shouldShowStickyBar());
+      }
+    }
+
     function updateMobileStickyBar(info) {
       if (!elMobileStickyBar) return;
       clearChildren(elMobileStickyBar);
+      elMobileStickyBar.classList.toggle('is-deficit', Boolean(info.isDeficit || info.isError));
 
       if (info.isError) {
         elMobileStickyBar.appendChild(
           createEl('span', { className: 'sticky-bar-error', text: info.message })
         );
+        applyStickyBarVisibility(shouldShowStickyBar());
         return;
       }
 
       const textCol = createEl('div', { className: 'sticky-bar-info' });
       const titleLine = createEl('div', { className: 'sticky-bar-label' });
       titleLine.appendChild(
-        createEl('span', { className: `badge ${info.badgeClass}`, text: info.platformName })
+        createEl('span', { className: 'sticky-bar-platform', text: info.platformName })
       );
-      titleLine.appendChild(createEl('span', { text: info.metricLabel }));
+      titleLine.appendChild(
+        createEl('span', {
+          className: info.isDeficit ? 'sticky-bar-label-deficit' : '',
+          text: info.metricLabel
+        })
+      );
 
       const valueLine = createEl('div', {
         className: `sticky-bar-value ${info.isDeficit ? 'is-deficit' : ''}`,
@@ -574,34 +713,79 @@
       textCol.appendChild(titleLine);
       textCol.appendChild(valueLine);
 
+      if (info.runnerUp) {
+        textCol.appendChild(
+          createEl('div', {
+            className: 'sticky-bar-runnerup',
+            text: info.runnerUp.isTied
+              ? `同額：${info.runnerUp.platformName} ${info.runnerUp.valueText}`
+              : `2位：${info.runnerUp.platformName} ${info.runnerUp.valueText}`
+          })
+        );
+      }
+
       const jumpBtn = createEl('button', {
         className: 'sticky-bar-btn',
-        text: '結果を見る',
+        text: firstCardAboveViewport ? '比較を見る ↑' : '比較を見る ↓',
         attrs: { type: 'button' }
       });
       jumpBtn.addEventListener('click', () => {
-        if (typeof elBestContainer.scrollIntoView === 'function') {
-          elBestContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const scrollTarget = elComparisonSection || elComparisonList;
+        const reduced =
+          typeof global.matchMedia === 'function' &&
+          global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (scrollTarget && typeof scrollTarget.scrollIntoView === 'function') {
+          scrollTarget.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+        }
+        if (elComparisonHeading && typeof elComparisonHeading.focus === 'function') {
+          elComparisonHeading.focus({ preventScroll: true });
         }
       });
 
       elMobileStickyBar.appendChild(textCol);
       elMobileStickyBar.appendChild(jumpBtn);
+      applyStickyBarVisibility(shouldShowStickyBar());
+    }
+
+    function renderStatusSlot(status) {
+      clearChildren(elBestContainer);
+      if (!status) {
+        elBestContainer.classList.add('is-empty');
+        return;
+      }
+
+      elBestContainer.classList.remove('is-empty');
+      const card = createEl('div', {
+        className: 'alert-card alert-warning',
+        attrs: { role: status.role || 'status' }
+      });
+      card.appendChild(createEl('h2', { className: 'alert-title', text: status.title }));
+      card.appendChild(createEl('p', { className: 'alert-desc', text: status.desc }));
+
+      if (status.breakEvenPrice !== undefined && status.breakEvenPrice !== null) {
+        const recBtn = createEl('button', {
+          className: 'recovery-btn',
+          text: `赤字回避：損益分岐点（${formatYen(status.breakEvenPrice)}）をセット`,
+          attrs: { type: 'button' }
+        });
+        recBtn.addEventListener('click', () => applyBreakEvenPrice(status.breakEvenPrice));
+        card.appendChild(recBtn);
+      }
+
+      elBestContainer.appendChild(card);
     }
 
     function renderAlert(title, desc) {
-      clearChildren(elBestContainer);
+      clearFirstCardObserver();
       clearChildren(elComparisonList);
       lastCopyText = '';
       if (elCopyBtn) elCopyBtn.disabled = true;
 
-      const card = createEl('div', {
-        className: 'alert-card alert-warning',
-        attrs: { role: 'alert' }
+      renderStatusSlot({
+        role: 'alert',
+        title,
+        desc
       });
-      card.appendChild(createEl('h2', { className: 'alert-title', text: title }));
-      card.appendChild(createEl('p', { className: 'alert-desc', text: desc }));
-      elBestContainer.appendChild(card);
 
       updateMobileStickyBar({ isError: true, message: title });
     }
@@ -609,12 +793,15 @@
     function render() {
       const minAmount = state.mode === 'forward' ? DATA.MIN_LISTING_PRICE : 0;
       const rawAmount = state.mode === 'forward' ? state.price : state.targetProfit;
-      const validAmount = validatePrice(rawAmount, minAmount, DATA.MAX_PRICE);
-      const validCost = validateNonNegativeInt(state.cost, DATA.MAX_PRICE);
-      const validExtra = validateNonNegativeInt(state.extraPacking, DATA.MAX_PRICE);
+      const validAmount = validatePrice(normalizeUserIntInput(rawAmount), minAmount, DATA.MAX_PRICE);
+      const validCost = validateNonNegativeInt(normalizeUserIntInput(state.cost), DATA.MAX_PRICE);
+      const validExtra = validateNonNegativeInt(
+        normalizeUserIntInput(state.extraPacking),
+        DATA.MAX_PRICE
+      );
       const isCustom = state.shippingId === 'custom';
       const validCustomShip = isCustom
-        ? validateNonNegativeInt(state.customShipping, DATA.MAX_PRICE)
+        ? validateNonNegativeInt(normalizeUserIntInput(state.customShipping), DATA.MAX_PRICE)
         : 0;
 
       elInputAmount.setAttribute('aria-invalid', String(validAmount === null));
@@ -644,6 +831,13 @@
 
       const preset = PRESET_MAP[state.shippingId] || DATA.SHIPPING_PRESETS[0];
 
+      if (elAdvancedSummaryMeta) {
+        const shortLabel =
+          SUMMARY_SHIPPING_LABELS[preset.id] || preset.label.replace(/（[^）]*）/, '');
+        const costTag = validCost + validExtra > 0 ? '・原価等あり' : '';
+        elAdvancedSummaryMeta.textContent = `${shortLabel}・ラクマ${state.rakumaRate}%・${state.includeBox ? '資材込' : '資材除く'}${costTag}`;
+      }
+
       if (state.mode === 'forward') {
         const results = DATA.PLATFORM_ORDER.map((pid) => {
           const shipInfo = getShippingInfo(preset, pid, state.includeBox, validCustomShip);
@@ -661,31 +855,55 @@
 
         const sorted = [...results].sort((a, b) => b.profit - a.profit);
         const best = sorted[0];
+        const bestProfit = best.profit;
+        const tiedBest = sorted.filter((r) => r.profit === bestProfit);
+        const isTiedBest = tiedBest.length > 1;
+        const allDeficit = bestProfit < 0;
         const mercariRes = results.find((r) => r.platform === 'mercari');
-        const diffVsMercari = best.profit - mercariRes.profit;
-        const displayResults = state.sortByBest ? sorted : results;
-
-        renderForwardBest(best, diffVsMercari, preset);
-        renderForwardCards(displayResults, best.platform, mercariRes.profit);
-
         const pInfo = DATA.PLATFORMS[best.platform];
+
+        if (allDeficit) {
+          renderStatusSlot({
+            role: 'status',
+            title: '3社とも赤字です',
+            desc: `最少損失は ${isTiedBest ? `${pInfo.name}他` : pInfo.name}（${formatYen(bestProfit)}）。${best.breakEvenPrice !== null ? `${formatYen(best.breakEvenPrice)}以上で出品すると黒字になります。` : ''}`,
+            breakEvenPrice: best.breakEvenPrice
+          });
+        } else {
+          renderStatusSlot(null);
+        }
+
+        renderForwardCards(sorted, bestProfit, mercariRes.profit, allDeficit);
+
         updateMobileStickyBar({
           isError: false,
-          platformName: pInfo.name,
-          badgeClass: pInfo.badgeClass,
-          metricLabel: '最高手取り',
-          valueText: formatYen(best.profit),
-          isDeficit: best.profit < 0
+          platformName: isTiedBest ? `${pInfo.name}他` : pInfo.name,
+          metricLabel: allDeficit
+            ? isTiedBest
+              ? `赤字（同額最少損失・${tiedBest.length}社）`
+              : '赤字（最少損失）'
+            : isTiedBest
+              ? `同額最高手取り（${tiedBest.length}社）`
+              : '最高手取り',
+          valueText: formatYen(bestProfit),
+          isDeficit: allDeficit,
+          runnerUp: sorted[1]
+            ? {
+                platformName: getShortPlatformName(sorted[1].platform),
+                valueText: formatYen(sorted[1].profit),
+                isTied: sorted[1].profit === bestProfit
+              }
+            : null
         });
 
         lastCopyText = [
           `【販売価格 ${formatYen(validAmount)} の手取り試算】`,
           `発送方法: ${preset.label}`,
-          ...displayResults.map((r) => {
+          ...sorted.map((r) => {
             const pName = DATA.PLATFORMS[r.platform].name;
             return `${pName}: 純利益 ${formatYen(r.profit)}（利益率 ${r.margin.toFixed(1)}% / 手数料 ${formatYen(r.fee)} / 送料 ${formatYen(r.shipping)}）`;
           }),
-          `最もお得: ${DATA.PLATFORMS[best.platform].name}（純利益 ${formatYen(best.profit)}）`
+          `最もお得: ${pInfo.name}（純利益 ${formatYen(best.profit)}）`
         ].join('\n');
       } else {
         const results = DATA.PLATFORM_ORDER.map((pid) => {
@@ -718,202 +936,65 @@
           return a.requiredPrice - b.requiredPrice;
         });
         const best = sortedAll[0];
+        const bestPrice = best.requiredPrice;
+        const tiedBest = sortedAll.filter(
+          (r) => r.requiredPrice !== null && r.requiredPrice === bestPrice
+        );
+        const isTiedBest = tiedBest.length > 1;
         const mercariRes = results.find((r) => r.platform === 'mercari');
-        const diffVsMercari =
-          mercariRes && mercariRes.requiredPrice !== null
-            ? mercariRes.requiredPrice - best.requiredPrice
-            : 0;
-        const displayResults = state.sortByBest ? sortedAll : results;
 
-        renderReverseBest(best, diffVsMercari, validAmount, preset);
+        renderStatusSlot(null);
         renderReverseCards(
-          displayResults,
-          best.platform,
+          sortedAll,
+          bestPrice,
           mercariRes ? mercariRes.requiredPrice : null
         );
 
         const pInfo = DATA.PLATFORMS[best.platform];
         updateMobileStickyBar({
           isError: false,
-          platformName: pInfo.name,
-          badgeClass: pInfo.badgeClass,
-          metricLabel: '最安必要売価',
-          valueText: formatYen(best.requiredPrice),
-          isDeficit: false
+          platformName: isTiedBest ? `${pInfo.name}他` : pInfo.name,
+          metricLabel: isTiedBest ? `同額最安必要売価（${tiedBest.length}社）` : '最安必要売価',
+          valueText: formatYen(bestPrice),
+          isDeficit: false,
+          runnerUp:
+            sortedAll[1] && sortedAll[1].requiredPrice !== null
+              ? {
+                  platformName: getShortPlatformName(sortedAll[1].platform),
+                  valueText: formatYen(sortedAll[1].requiredPrice),
+                  isTied: sortedAll[1].requiredPrice === bestPrice
+                }
+              : null
         });
 
         lastCopyText = [
           `【目標手取り ${formatYen(validAmount)} の必要売価】`,
           `発送方法: ${preset.label}`,
-          ...displayResults.map((r) => {
+          ...sortedAll.map((r) => {
             const pName = DATA.PLATFORMS[r.platform].name;
             return r.requiredPrice !== null
               ? `${pName}: ${formatYen(r.requiredPrice)}（手数料 ${formatYen(r.fee)} / 送料 ${formatYen(r.shipping)} / 実手取り ${formatYen(r.actualProfit)}）`
               : `${pName}: 上限超過`;
           }),
-          `最安出品可能: ${DATA.PLATFORMS[best.platform].name}（${formatYen(best.requiredPrice)}）`
+          `最安出品可能: ${pInfo.name}（${formatYen(best.requiredPrice)}）`
         ].join('\n');
       }
 
       if (elCopyBtn) elCopyBtn.disabled = false;
     }
 
-    function renderForwardBest(best, diffVsMercari, preset) {
-      clearChildren(elBestContainer);
-      const pInfo = DATA.PLATFORMS[best.platform];
-      const card = createEl('div', { className: 'best-card' });
-      const top = createEl('div', { className: 'best-top' });
-      const body = createEl('div', { className: 'best-body' });
-
-      const badgeRow = createEl('div', { className: 'badge-row' });
-      badgeRow.appendChild(createEl('span', { className: 'badge badge-best', text: '最高手取り' }));
-      badgeRow.appendChild(
-        createEl('span', { className: `badge ${pInfo.badgeClass}`, text: pInfo.name })
-      );
-      if (best.platform !== 'mercari' && diffVsMercari > 0) {
-        badgeRow.appendChild(
-          createEl('span', {
-            className: 'badge badge-diff-gain',
-            text: `メルカリより ${formatYen(diffVsMercari)} お得`
-          })
-        );
-      } else if (best.platform === 'mercari') {
-        badgeRow.appendChild(
-          createEl('span', { className: 'badge badge-diff-neutral', text: '同率または最安条件' })
-        );
-      }
-
-      body.appendChild(badgeRow);
-      body.appendChild(
-        createEl('h2', {
-          className: 'best-name',
-          text: `${pInfo.name}で出品すると手取り最大`
-        })
-      );
-      body.appendChild(
-        createEl('p', {
-          className: 'best-note',
-          text: `発送方法：${preset.label}（送料${state.includeBox ? '・資材費込' : ''} ${formatYen(best.shipping)}）`
-        })
-      );
-      body.appendChild(
-        createEl('p', {
-          className: 'best-place',
-          text: `10%値下げ時（${formatYen(best.discountedPrice)}）の手取り：${formatYen(best.discountedProfit)} ／ 損益分岐点：${best.breakEvenPrice !== null ? formatYen(best.breakEvenPrice) : '上限超過'}`
-        })
-      );
-
-      if (best.profit < 0 && best.breakEvenPrice !== null) {
-        const recBtn = createEl('button', {
-          className: 'recovery-btn',
-          text: `赤字回避：損益分岐点（${formatYen(best.breakEvenPrice)}）をセット`,
-          attrs: { type: 'button' }
-        });
-        recBtn.addEventListener('click', () => applyBreakEvenPrice(best.breakEvenPrice));
-        body.appendChild(recBtn);
-      }
-
-      const priceBox = createEl('div', { className: 'best-price-box' });
-      priceBox.appendChild(
-        createEl('div', { className: 'best-price-label', text: `純利益（利益率 ${best.margin.toFixed(1)}%）` })
-      );
-      priceBox.appendChild(
-        createEl('div', {
-          className: `best-price ${best.profit < 0 ? 'is-deficit' : ''}`,
-          text: formatYen(best.profit)
-        })
-      );
-      priceBox.appendChild(
-        createEl('div', {
-          className: 'best-breakdown',
-          text: `手数料 ${formatYen(best.fee)} / 送料 ${formatYen(best.shipping)}`
-        })
-      );
-
-      top.appendChild(body);
-      top.appendChild(priceBox);
-      card.appendChild(top);
-      elBestContainer.appendChild(card);
-    }
-
-    function renderReverseBest(best, diffVsMercari, targetProfit, preset) {
-      clearChildren(elBestContainer);
-      const pInfo = DATA.PLATFORMS[best.platform];
-      const card = createEl('div', { className: 'best-card' });
-      const top = createEl('div', { className: 'best-top' });
-      const body = createEl('div', { className: 'best-body' });
-
-      const badgeRow = createEl('div', { className: 'badge-row' });
-      badgeRow.appendChild(createEl('span', { className: 'badge badge-best', text: '最安で目標達成' }));
-      badgeRow.appendChild(
-        createEl('span', { className: `badge ${pInfo.badgeClass}`, text: pInfo.name })
-      );
-      if (best.platform !== 'mercari' && diffVsMercari > 0) {
-        badgeRow.appendChild(
-          createEl('span', {
-            className: 'badge badge-diff-gain',
-            text: `メルカリより ${formatYen(diffVsMercari)} 安く出品可`
-          })
-        );
-      }
-
-      body.appendChild(badgeRow);
-      body.appendChild(
-        createEl('h2', {
-          className: 'best-name',
-          text: `${pInfo.name}なら ${formatYen(best.requiredPrice)} で目標達成`
-        })
-      );
-      body.appendChild(
-        createEl('p', {
-          className: 'best-note',
-          text: `目標手取り ${formatYen(targetProfit)} に対し、実際の純利益は ${formatYen(best.actualProfit)}（利益率 ${best.margin.toFixed(1)}%）`
-        })
-      );
-      body.appendChild(
-        createEl('p', {
-          className: 'best-place',
-          text: `発送方法：${preset.label}（送料 ${formatYen(best.shipping)}）`
-        })
-      );
-
-      const priceBox = createEl('div', { className: 'best-price-box' });
-      priceBox.appendChild(
-        createEl('div', { className: 'best-price-label', text: '必要出品価格' })
-      );
-      priceBox.appendChild(
-        createEl('div', { className: 'best-price', text: formatYen(best.requiredPrice) })
-      );
-      priceBox.appendChild(
-        createEl('div', {
-          className: 'best-breakdown',
-          text: `手数料 ${formatYen(best.fee)} / 送料 ${formatYen(best.shipping)}`
-        })
-      );
-
-      top.appendChild(body);
-      top.appendChild(priceBox);
-      card.appendChild(top);
-      elBestContainer.appendChild(card);
-    }
-
-    function appendPlatformCardHeader(card, pid, isBest, extraBadgeText) {
+    function appendPlatformCardHeader(card, pid, badgeText) {
       const pInfo = DATA.PLATFORMS[pid];
       const header = createEl('div', { className: 'compare-card-header' });
       const titleGroup = createEl('div', { className: 'compare-title-group' });
+      if (badgeText) {
+        titleGroup.appendChild(
+          createEl('span', { className: 'badge badge-best-sm', text: badgeText })
+        );
+      }
       titleGroup.appendChild(
-        createEl('span', { className: `badge ${pInfo.badgeClass}`, text: pInfo.name })
+        createEl('span', { className: `platform-name-tag ${pInfo.badgeClass}`, text: pInfo.name })
       );
-      if (isBest) {
-        titleGroup.appendChild(
-          createEl('span', { className: 'badge badge-best-sm', text: 'おすすめ' })
-        );
-      }
-      if (extraBadgeText) {
-        titleGroup.appendChild(
-          createEl('span', { className: 'badge badge-diff-sm', text: extraBadgeText })
-        );
-      }
 
       header.appendChild(titleGroup);
 
@@ -927,50 +1008,106 @@
         const noteId = `fee-note-${pid}`;
         const tipBtn = createEl('button', {
           className: 'tooltip-badge',
-          text: '1円差の理由 ?',
+          text: '手数料の端数計算',
           attrs: {
             type: 'button',
             'aria-expanded': 'false',
             'aria-controls': noteId
           }
         });
-        noteEl = createEl('p', {
-          className: 'yahoo-tooltip-note',
-          text: pInfo.feeTooltip,
-          attrs: { id: noteId }
+        noteEl = createEl('div', {
+          className: 'yahoo-tooltip-collapse',
+          attrs: { id: noteId, 'aria-hidden': 'true' }
         });
-        noteEl.hidden = true;
+        const noteInner = createEl('div', { className: 'yahoo-tooltip-collapse-inner' });
+        const noteBox = createEl('div', { className: 'yahoo-tooltip-note' });
+        for (const line of String(pInfo.feeTooltip).split('\n')) {
+          if (line.trim()) {
+            noteBox.appendChild(createEl('p', { text: line }));
+          }
+        }
+        noteInner.appendChild(noteBox);
+        noteEl.appendChild(noteInner);
 
         tipBtn.addEventListener('click', () => {
-          const isOpen = tipBtn.getAttribute('aria-expanded') === 'true';
-          tipBtn.setAttribute('aria-expanded', String(!isOpen));
-          noteEl.hidden = isOpen;
+          const nextOpen = tipBtn.getAttribute('aria-expanded') !== 'true';
+          tipBtn.setAttribute('aria-expanded', String(nextOpen));
+          noteEl.classList.toggle('is-open', nextOpen);
+          noteEl.setAttribute('aria-hidden', String(!nextOpen));
         });
 
         feeMeta.appendChild(tipBtn);
       }
 
-      header.appendChild(feeMeta);
       card.appendChild(header);
-
-      if (noteEl) {
-        card.appendChild(noteEl);
-      }
+      return { feeMeta, noteEl };
     }
 
-    function renderForwardCards(results, bestPlatform, mercariProfit) {
+    function createMarginDisplay(marginValue) {
+      const wrap = createEl('span', { className: 'compare-margin-pill' });
+      wrap.appendChild(createEl('span', { className: 'margin-label', text: '利益率 ' }));
+      wrap.appendChild(
+        createEl('strong', { className: 'margin-value', text: `${marginValue.toFixed(1)}%` })
+      );
+      return wrap;
+    }
+
+    function formatForwardDiff(r, mercariProfit) {
+      if (r.platform === 'mercari') return null;
+      const diff = r.profit - mercariProfit;
+      if (diff === 0) {
+        return { text: 'メルカリと同額', isNeutral: true };
+      }
+      const absText = formatYen(Math.abs(diff));
+      if (r.profit >= 0 && mercariProfit >= 0) {
+        return diff > 0
+          ? { text: `メルカリより${absText}多い`, isNeutral: false }
+          : { text: `メルカリより${absText}少ない`, isNeutral: true };
+      }
+      if (r.profit < 0 && mercariProfit < 0) {
+        return diff > 0
+          ? { text: `メルカリより損失が${absText}少ない`, isNeutral: true }
+          : { text: `メルカリより損失が${absText}多い`, isNeutral: true };
+      }
+      return diff > 0
+        ? { text: `メルカリより手取りが${absText}多い`, isNeutral: r.profit < 0 }
+        : { text: `メルカリより手取りが${absText}少ない`, isNeutral: true };
+    }
+
+    function formatReverseDiff(r, mercariRequiredPrice) {
+      if (r.platform === 'mercari' || r.requiredPrice === null || mercariRequiredPrice === null) {
+        return null;
+      }
+      const diff = mercariRequiredPrice - r.requiredPrice;
+      if (diff === 0) {
+        return { text: 'メルカリと同額', isNeutral: true };
+      }
+      const absText = formatYen(Math.abs(diff));
+      return diff > 0
+        ? { text: `メルカリより${absText}安く出品可`, isNeutral: false }
+        : { text: `メルカリより${absText}高い`, isNeutral: true };
+    }
+
+    function renderForwardCards(results, bestProfit, mercariProfit, allDeficit) {
       clearChildren(elComparisonList);
+      const tiedCount = results.filter((item) => item.profit === bestProfit).length;
 
       for (const r of results) {
-        const isBest = r.platform === bestPlatform;
-        const diff = r.profit - mercariProfit;
-        const diffText =
-          r.platform !== 'mercari' && diff > 0 ? `メルカリ+${formatYen(diff)}` : null;
+        const isBest = r.profit === bestProfit;
+        const diffObj = formatForwardDiff(r, mercariProfit);
+        let badgeText = null;
+        if (isBest) {
+          if (r.profit >= 0) {
+            badgeText = tiedCount > 1 ? '同額最高手取り' : '最高手取り';
+          } else {
+            badgeText = tiedCount > 1 ? '同額最少損失' : '最少損失';
+          }
+        }
 
         const card = createEl('article', {
           className: `compare-card ${isBest ? 'is-best' : ''}`
         });
-        appendPlatformCardHeader(card, r.platform, isBest, diffText);
+        const { feeMeta, noteEl } = appendPlatformCardHeader(card, r.platform, badgeText);
 
         const mainRow = createEl('div', { className: 'compare-main-metric' });
         mainRow.appendChild(
@@ -983,41 +1120,71 @@
             text: formatYen(r.profit)
           })
         );
-        valueWrap.appendChild(
-          createEl('span', {
-            className: 'compare-margin-pill',
-            text: `利益率 ${r.margin.toFixed(1)}%`
-          })
-        );
+        valueWrap.appendChild(createMarginDisplay(r.margin));
         mainRow.appendChild(valueWrap);
         card.appendChild(mainRow);
 
-        const formula = createEl('div', {
-          className: 'compare-formula',
-          text: `計算式：${formatYen(r.price)} − 手数料${formatYen(r.fee)} − 送料${formatYen(r.shipping)} − 原価等${formatYen(r.extraCost)}`
-        });
-        card.appendChild(formula);
+        if (diffObj) {
+          card.appendChild(
+            createEl('div', {
+              className: `compare-diff-line${diffObj.isNeutral ? ' is-neutral-diff' : ''}`,
+              text: diffObj.text
+            })
+          );
+        }
+
+        card.appendChild(feeMeta);
+
+        if (noteEl) {
+          card.appendChild(noteEl);
+        }
+
+        const details = createEl('details', { className: 'breakdown-details' });
+        const summary = createEl('summary', { className: 'breakdown-summary' });
+        summary.appendChild(
+          createEl('span', {
+            text: `内訳・計算式を見る（手数料 ${formatYen(r.fee)} / 送料 ${formatYen(r.shipping)}）`
+          })
+        );
+        details.appendChild(summary);
+
+        const breakdownBody = createEl('div', { className: 'breakdown-body' });
+        breakdownBody.appendChild(
+          createEl('div', {
+            className: 'compare-formula',
+            text: `計算式：${formatYen(r.price)} − 手数料${formatYen(r.fee)} − 送料${formatYen(r.shipping)} − 原価等${formatYen(r.extraCost)}`
+          })
+        );
 
         const breakdownGrid = createEl('dl', { className: 'breakdown-grid' });
+        const shippingLabel = state.includeBox ? '送料（資材込）' : '送料（資材費除く）';
         const rows = [
-          ['販売手数料', formatYen(r.fee)],
-          ['送料（資材込）', `${formatYen(r.shipping)}（${r.shipInfo.boxNote}）`],
-          ['原価・その他資材', formatYen(r.extraCost)],
-          ['10%値下げ時', `${formatYen(r.discountedPrice)} → 手取り ${formatYen(r.discountedProfit)}`],
-          [
-            '損益分岐点売価',
-            r.breakEvenPrice !== null ? formatYen(r.breakEvenPrice) : '上限超過'
-          ]
+          { label: '販売手数料', val: formatYen(r.fee) },
+          { label: shippingLabel, val: `${formatYen(r.shipping)}（${r.shipInfo.boxNote}）` },
+          { label: '原価・その他資材', val: formatYen(r.extraCost) },
+          {
+            label: '損益分岐点売価',
+            val: r.breakEvenPrice !== null ? formatYen(r.breakEvenPrice) : '上限超過'
+          },
+          {
+            label: '10%値下げ時（目安）',
+            val: `${formatYen(r.discountedPrice)} → 手取り ${formatYen(r.discountedProfit)}`,
+            isHypothetical: true
+          }
         ];
-        for (const [label, val] of rows) {
-          const item = createEl('div', { className: 'breakdown-row' });
-          item.appendChild(createEl('dt', { text: label }));
-          item.appendChild(createEl('dd', { text: val }));
+        for (const row of rows) {
+          const item = createEl('div', {
+            className: `breakdown-row${row.isHypothetical ? ' is-hypothetical' : ''}`
+          });
+          item.appendChild(createEl('dt', { text: row.label }));
+          item.appendChild(createEl('dd', { text: row.val }));
           breakdownGrid.appendChild(item);
         }
-        card.appendChild(breakdownGrid);
+        breakdownBody.appendChild(breakdownGrid);
+        details.appendChild(breakdownBody);
+        card.appendChild(details);
 
-        if (r.profit < 0 && r.breakEvenPrice !== null) {
+        if (!allDeficit && r.profit < 0 && r.breakEvenPrice !== null) {
           const recBtn = createEl('button', {
             className: 'recovery-btn',
             text: `損益分岐点（${formatYen(r.breakEvenPrice)}）を販売価格にセット`,
@@ -1029,24 +1196,25 @@
 
         elComparisonList.appendChild(card);
       }
+
+      observeFirstCard();
     }
 
-    function renderReverseCards(results, bestPlatform, mercariRequiredPrice) {
+    function renderReverseCards(results, bestPrice, mercariRequiredPrice) {
       clearChildren(elComparisonList);
+      const tiedCount = results.filter(
+        (item) => item.requiredPrice !== null && item.requiredPrice === bestPrice
+      ).length;
 
       for (const r of results) {
-        const isBest = r.platform === bestPlatform;
-        const diff =
-          mercariRequiredPrice !== null && r.requiredPrice !== null
-            ? mercariRequiredPrice - r.requiredPrice
-            : 0;
-        const diffText =
-          r.platform !== 'mercari' && diff > 0 ? `メルカリより-${formatYen(diff)}` : null;
+        const isBest = r.requiredPrice !== null && r.requiredPrice === bestPrice;
+        const diffObj = formatReverseDiff(r, mercariRequiredPrice);
+        const badgeText = isBest ? (tiedCount > 1 ? '同額最安出品' : '最安出品') : null;
 
         const card = createEl('article', {
           className: `compare-card ${isBest ? 'is-best' : ''}`
         });
-        appendPlatformCardHeader(card, r.platform, isBest, diffText);
+        const { feeMeta, noteEl } = appendPlatformCardHeader(card, r.platform, badgeText);
 
         const mainRow = createEl('div', { className: 'compare-main-metric' });
         mainRow.appendChild(
@@ -1060,21 +1228,42 @@
           })
         );
         if (r.margin !== null) {
-          valueWrap.appendChild(
-            createEl('span', {
-              className: 'compare-margin-pill',
-              text: `利益率 ${r.margin.toFixed(1)}%`
-            })
-          );
+          valueWrap.appendChild(createMarginDisplay(r.margin));
         }
         mainRow.appendChild(valueWrap);
         card.appendChild(mainRow);
 
+        if (diffObj) {
+          card.appendChild(
+            createEl('div', {
+              className: `compare-diff-line${diffObj.isNeutral ? ' is-neutral-diff' : ''}`,
+              text: diffObj.text
+            })
+          );
+        }
+
+        card.appendChild(feeMeta);
+
+        if (noteEl) {
+          card.appendChild(noteEl);
+        }
+
         if (r.requiredPrice !== null) {
+          const details = createEl('details', { className: 'breakdown-details' });
+          const summary = createEl('summary', { className: 'breakdown-summary' });
+          summary.appendChild(
+            createEl('span', {
+              text: `内訳を見る（手数料 ${formatYen(r.fee)} / 送料 ${formatYen(r.shipping)}）`
+            })
+          );
+          details.appendChild(summary);
+
+          const breakdownBody = createEl('div', { className: 'breakdown-body' });
           const breakdownGrid = createEl('dl', { className: 'breakdown-grid' });
+          const shippingLabel = state.includeBox ? '送料（資材込）' : '送料（資材費除く）';
           const rows = [
             ['販売手数料', formatYen(r.fee)],
-            ['送料（資材込）', `${formatYen(r.shipping)}（${r.shipInfo.boxNote}）`],
+            [shippingLabel, `${formatYen(r.shipping)}（${r.shipInfo.boxNote}）`],
             ['原価・その他資材', formatYen(r.extraCost)],
             ['実際の手取り利益', formatYen(r.actualProfit)]
           ];
@@ -1084,7 +1273,9 @@
             item.appendChild(createEl('dd', { text: val }));
             breakdownGrid.appendChild(item);
           }
-          card.appendChild(breakdownGrid);
+          breakdownBody.appendChild(breakdownGrid);
+          details.appendChild(breakdownBody);
+          card.appendChild(details);
 
           if (r.suggestedPrices.length > 0) {
             const suggestBox = createEl('div', { className: 'suggest-box' });
@@ -1102,6 +1293,7 @@
                 attrs: { type: 'button' }
               });
               btn.addEventListener('click', () => {
+                markUserEdited();
                 state.mode = 'forward';
                 state.price = s.price;
                 syncInputsFromState();
@@ -1118,23 +1310,59 @@
 
         elComparisonList.appendChild(card);
       }
+
+      observeFirstCard();
     }
 
     // --- Event Listeners ---
-    [elInputAmount, elInputCost, elInputExtraPacking, elInputCustomShipping].forEach((inputEl) => {
-      if (!inputEl) return;
-      inputEl.addEventListener('focus', (e) => {
+    let justFocusedAmount = false;
+    elInputAmount.addEventListener('focus', (e) => {
+      justFocusedAmount = true;
+      const plain = normalizeUserIntInput(e.target.value);
+      if (e.target.value !== plain) {
+        e.target.value = plain;
+      }
+      setTimeout(() => {
         if (typeof e.target.select === 'function') {
           e.target.select();
         }
+      }, 0);
+    });
+
+    elInputAmount.addEventListener('mouseup', (e) => {
+      if (justFocusedAmount) {
+        justFocusedAmount = false;
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof e.target.select === 'function') e.target.select();
+      }
+    });
+
+    elInputAmount.addEventListener('blur', (e) => {
+      justFocusedAmount = false;
+      const minAmount = state.mode === 'forward' ? DATA.MIN_LISTING_PRICE : 0;
+      const valid = validatePrice(normalizeUserIntInput(e.target.value), minAmount, DATA.MAX_PRICE);
+      if (valid !== null) {
+        e.target.value = formatCommaNumber(valid);
+      }
+    });
+
+    [elInputCost, elInputExtraPacking, elInputCustomShipping].forEach((inputEl) => {
+      if (!inputEl) return;
+      inputEl.addEventListener('focus', (e) => {
+        setTimeout(() => {
+          if (typeof e.target.select === 'function') {
+            e.target.select();
+          }
+        }, 0);
       });
     });
 
     function stepAmount(delta) {
+      markUserEdited();
       const minVal = state.mode === 'forward' ? DATA.MIN_LISTING_PRICE : 0;
       const fallbackVal = state.mode === 'forward' ? DATA.DEFAULTS.price : DATA.DEFAULTS.targetProfit;
       const raw = state.mode === 'forward' ? state.price : state.targetProfit;
-      const current = validatePrice(raw, minVal, DATA.MAX_PRICE) ?? fallbackVal;
+      const current = validatePrice(normalizeUserIntInput(raw), minVal, DATA.MAX_PRICE) ?? fallbackVal;
       const next = Math.min(DATA.MAX_PRICE, Math.max(minVal, current + delta));
       if (state.mode === 'forward') {
         state.price = next;
@@ -1163,13 +1391,16 @@
     });
 
     elInputAmount.addEventListener('input', (e) => {
+      markUserEdited();
+      const normalized = normalizeUserIntInput(e.target.value);
       if (state.mode === 'forward') {
-        state.price = e.target.value;
+        state.price = normalized;
       } else {
-        state.targetProfit = e.target.value;
+        state.targetProfit = normalized;
       }
+      const parsed = parseStrictInt(normalized);
       elQuickAmounts.querySelectorAll('.quick-btn').forEach((btn) => {
-        btn.setAttribute('aria-pressed', String(Number(e.target.value) === Number(btn.dataset.amount)));
+        btn.setAttribute('aria-pressed', String(parsed === Number(btn.dataset.amount)));
       });
       persistPreferences();
       render();
@@ -1180,6 +1411,7 @@
       if (!btn) return;
       const val = Number(btn.dataset.amount);
       if (!DATA.QUICK_AMOUNTS.includes(val)) return;
+      markUserEdited();
       if (state.mode === 'forward') {
         state.price = val;
       } else {
@@ -1200,19 +1432,19 @@
     });
 
     elInputCustomShipping.addEventListener('input', (e) => {
-      state.customShipping = e.target.value;
+      state.customShipping = normalizeUserIntInput(e.target.value);
       persistPreferences();
       render();
     });
 
     elInputCost.addEventListener('input', (e) => {
-      state.cost = e.target.value;
+      state.cost = normalizeUserIntInput(e.target.value);
       persistPreferences();
       render();
     });
 
     elInputExtraPacking.addEventListener('input', (e) => {
-      state.extraPacking = e.target.value;
+      state.extraPacking = normalizeUserIntInput(e.target.value);
       persistPreferences();
       render();
     });
@@ -1240,19 +1472,11 @@
       showToast(state.savePrefs ? '入力条件の保存を有効にしました' : '保存データを削除しました');
     });
 
-    if (elSortOrderBtn) {
-      elSortOrderBtn.addEventListener('click', () => {
-        state.sortByBest = !state.sortByBest;
-        syncInputsFromState();
-        persistPreferences();
-        render();
-      });
-    }
-
     elResetBtn.addEventListener('click', () => {
       const keepSave = state.savePrefs;
-      const keepSort = state.sortByBest;
-      Object.assign(state, DATA.DEFAULTS, { savePrefs: keepSave, sortByBest: keepSort });
+      Object.assign(state, DATA.DEFAULTS, { savePrefs: keepSave });
+      isSampleValue = true;
+      syncSampleBadge();
       syncInputsFromState();
       persistPreferences();
       render();
@@ -1292,12 +1516,23 @@
         const expanded = btn.getAttribute('aria-expanded') === 'true';
         btn.setAttribute('aria-expanded', String(!expanded));
         panel.hidden = expanded;
-        const icon = btn.querySelector('.accordion-icon');
-        if (icon) icon.textContent = expanded ? '＋' : '－';
       });
     });
 
+    if (elCloseAdvancedBtn && elAdvancedOptions) {
+      elCloseAdvancedBtn.addEventListener('click', () => {
+        elAdvancedOptions.open = false;
+        const summaryEl = elAdvancedOptions.querySelector
+          ? elAdvancedOptions.querySelector('.advanced-summary')
+          : null;
+        if (summaryEl && typeof summaryEl.focus === 'function') {
+          summaryEl.focus();
+        }
+      });
+    }
+
     populateShippingSelect();
+    syncSampleBadge();
     syncInputsFromState();
     render();
   }
