@@ -104,7 +104,9 @@ test('index.html: GSC, GA4/GTM, CSP, JSON-LD, PR10 links, sources, and sister li
   assert.ok(html.includes('PR</span>'));
 
   assert.ok(html.includes('https://minato-works-lab.github.io/furima-shipping-calc/'), 'Must link to sister tool');
-  assert.ok(html.includes('送料シミュレーターへ →'), 'Same-tab sister link should use right arrow');
+  assert.ok(html.includes('送料計算へ →'), 'Same-tab sister link should use right arrow');
+  assert.ok(html.includes('https://minato-works-lab.github.io/furima-template-maker/'), 'Must link to template maker');
+  assert.ok(html.includes('出品文作成へ →'), 'Header nav must link to template maker');
   assert.ok(html.includes('https://help.jp.mercari.com/guide/articles/65/'));
   assert.ok(html.includes('https://support.yahoo-net.jp/SccPaypayfleamarket/s/article/H000008384'));
   assert.ok(html.includes('Minato Works'));
