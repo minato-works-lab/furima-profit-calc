@@ -41,7 +41,7 @@
     Object.freeze({ rate: 4.5, label: '4.5%', shortCondition: '10回・10万円〜', condition: '10回以上かつ100,000円以上' })
   ]);
 
-  // Synchronized with project/furima-shipping-calc/data/shipping-rates.js (verified 2026-12-03)
+  // Synchronized with project/furima-shipping-calc/data/shipping-rates.js (verified 2026-12-28)
   const SHIPPING_PRESETS = Object.freeze([
     Object.freeze({
       id: 'post_mini',
@@ -85,7 +85,7 @@
       rates: Object.freeze({
         mercari: Object.freeze({ fee: 450, boxFee: 70, boxNote: '専用BOX70円' }),
         rakuma: Object.freeze({ fee: 430, boxFee: 70, boxNote: '専用BOX70円' }),
-        yahoo: Object.freeze({ fee: 490, boxFee: 70, boxNote: '専用BOX70円' })
+        yahoo: Object.freeze({ fee: 500, boxFee: 70, boxNote: '専用BOX70円' })
       })
     }),
     Object.freeze({
@@ -103,7 +103,7 @@
       rates: Object.freeze({
         mercari: Object.freeze({ fee: 850, boxFee: 0, boxNote: '資材自由' }),
         rakuma: Object.freeze({ fee: 750, boxFee: 0, boxNote: '資材自由' }),
-        yahoo: Object.freeze({ fee: 850, boxFee: 0, boxNote: '資材自由' })
+        yahoo: Object.freeze({ fee: 880, boxFee: 0, boxNote: '資材自由' })
       })
     }),
     Object.freeze({
@@ -112,7 +112,7 @@
       rates: Object.freeze({
         mercari: Object.freeze({ fee: 1050, boxFee: 0, boxNote: '資材自由' }),
         rakuma: Object.freeze({ fee: 1050, boxFee: 0, boxNote: '資材自由' }),
-        yahoo: Object.freeze({ fee: 1050, boxFee: 0, boxNote: '資材自由' })
+        yahoo: Object.freeze({ fee: 1080, boxFee: 0, boxNote: '資材自由' })
       })
     }),
     Object.freeze({
