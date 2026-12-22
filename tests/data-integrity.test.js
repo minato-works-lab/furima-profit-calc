@@ -61,6 +61,15 @@ test('fee-rules.js: schema and sync with furima-shipping-calc shipping-rates.js'
       assert.equal(preset.rates[platform].boxFee, m.boxFee, `${presetId}.${platform}.boxFee mismatch`);
     }
   }
+
+  // Explicit Yahoo! Flea Market (Yamato) 2026-12-28 rate verification
+  const byPreset = Object.fromEntries(data.SHIPPING_PRESETS.map((p) => [p.id, p]));
+  assert.equal(byPreset.nekopos.rates.yahoo.fee, 210);
+  assert.equal(byPreset.tak60.rates.yahoo.fee, 750);
+  assert.equal(byPreset.compact.rates.yahoo.fee, 500);
+  assert.equal(byPreset.compact.rates.yahoo.boxFee, 70);
+  assert.equal(byPreset.tak80.rates.yahoo.fee, 880);
+  assert.equal(byPreset.tak100.rates.yahoo.fee, 1080);
 });
 
 test('index.html: GSC, GA4/GTM, CSP, JSON-LD, PR10 links, sources, and sister link', () => {
