@@ -72,7 +72,22 @@ test('index.html: GSC, GA4/GTM, CSP, JSON-LD, PR10 links, sources, and sister li
   );
   assert.ok(html.includes('https://www.googletagmanager.com/gtm.js?id=GTM-KCWZ9M5N'), 'GTM tag must exist');
   assert.ok(html.includes('http-equiv="Content-Security-Policy"'), 'CSP meta tag must exist');
-  assert.ok(html.includes('frame-src https://www.googletagmanager.com;'), 'CSP must allow minimal GTM frame-src');
+  assert.ok(
+    html.includes('frame-src https://www.googletagmanager.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://ep2.adtrafficquality.google;'),
+    'CSP must allow minimal GTM and AdSense frame-src'
+  );
+  for (const domain of [
+    'https://pagead2.googlesyndication.com',
+    'https://adservice.google.com',
+    'https://tpc.googlesyndication.com',
+    'https://googleads.g.doubleclick.net',
+    'https://www.google.com',
+    'https://ep1.adtrafficquality.google',
+    'https://ep2.adtrafficquality.google',
+    'https://csi.gstatic.com'
+  ]) {
+    assert.ok(html.includes(domain), `CSP missing AdSense domain ${domain}`);
+  }
   assert.ok(html.includes('name="referrer" content="strict-origin-when-cross-origin"'));
   assert.ok(
     html.includes('<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KCWZ9M5N" height="0" width="0" class="gtm-noscript" title="Google Tag Manager"></iframe></noscript>'),
@@ -82,6 +97,7 @@ test('index.html: GSC, GA4/GTM, CSP, JSON-LD, PR10 links, sources, and sister li
   const scriptSrcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(scriptSrcs, [
     'https://www.googletagmanager.com/gtm.js?id=GTM-KCWZ9M5N',
+    'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8892239425269161',
     './data/fee-rules.js',
     './assets/js/app.js'
   ]);
